@@ -29,8 +29,8 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('access-order', fn (User $user, Order $order) => $user->canAccessPage($order->page_id));
 
-        // Admins manage every product; agents manage products of their own pages (not shared ones).
+        // Admins manage every product; agents manage products linked to at least one of their own pages (not shared ones).
         Gate::define('manage-product', fn (User $user, Product $product) => $user->isAdmin()
-            || ($product->page_id !== null && $user->canAccessPage($product->page_id)));
+            || $product->pages->pluck('id')->intersect($user->pageIds() ?? [])->isNotEmpty());
     }
 }

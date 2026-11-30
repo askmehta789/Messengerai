@@ -58,7 +58,13 @@
                     <div class="product-body">
                         <strong>{{ $product->name }}</strong>
                         @if ($product->price)<span class="price">{{ $product->price }}</span>@endif
-                        <span class="page-chip">{{ $product->page?->name ?? 'All pages' }}</span>
+                        <div class="page-chips">
+                            @forelse ($product->pages as $page)
+                                <span class="page-chip">{{ $page->name }}</span>
+                            @empty
+                                <span class="page-chip">All pages</span>
+                            @endforelse
+                        </div>
                     </div>
                 </a>
             @endforeach

@@ -311,8 +311,9 @@ class OrderController extends Controller
     {
         return Product::visibleTo($request->user())
             ->where('active', true)
+            ->with('pages:id')
             ->orderBy('name')
             ->get()
-            ->map(fn (Product $p) => ['id' => $p->id, 'page_id' => $p->page_id, 'name' => $p->name, 'unit_price' => $p->unitPrice()]);
+            ->map(fn (Product $p) => ['id' => $p->id, 'page_ids' => $p->pages->pluck('id')->all(), 'name' => $p->name, 'unit_price' => $p->unitPrice()]);
     }
 }

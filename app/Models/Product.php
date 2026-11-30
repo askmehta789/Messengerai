@@ -4,12 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    protected $fillable = ['page_id', 'name', 'price', 'description', 'active'];
+    protected $fillable = ['name', 'price', 'description', 'active'];
 
     protected $attributes = ['active' => true];
 
@@ -18,9 +18,10 @@ class Product extends Model
         return ['active' => 'boolean'];
     }
 
-    public function page(): BelongsTo
+    /** The specific pages this product belongs to. Linked to none at all means "shared with every page". */
+    public function pages(): BelongsToMany
     {
-        return $this->belongsTo(Page::class);
+        return $this->belongsToMany(Page::class);
     }
 
     public function media(): HasMany
@@ -28,18 +29,20 @@ class Product extends Model
         return $this->hasMany(ProductMedia::class)->orderBy('sort')->orderBy('id');
     }
 
-    /** Products shown for a page: its own plus the ones shared by all pages. */
+    /** Products shown for a page: its own plus the ones shared by every page. */
     public function scopeForPage(Builder $query, int $pageId): Builder
     {
-        return $query->where(fn ($q) => $q->whereNull('page_id')->orWhere('page_id', $pageId));
+        return $query->where(fn ($q) => $q->doesntHave('pages')
+            ->orWhereHas('pages', fn ($q2) => $q2->where('pages.id', $pageId)));
     }
 
-    /** Products a user may see: shared ones plus those of their pages. */
+    /** Products a user may see: shared ones plus those linked to any of their pages. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
         $ids = $user->pageIds();
 
-        return $ids === null ? $query : $query->where(fn ($q) => $q->whereNull('page_id')->orWhereIn('page_id', $ids));
+        return $ids === null ? $query : $query->where(fn ($q) => $q->doesntHave('pages')
+            ->orWhereHas('pages', fn ($q2) => $q2->whereIn('pages.id', $ids)));
     }
 
     /** One line per product for the AI prompt. */
@@ -72,7 +75,7 @@ class Product extends Model
     {
         return [
             'id' => $this->id,
-            'page_id' => $this->page_id,
+            'page_ids' => $this->pages->pluck('id')->all(),
             'name' => $this->name,
             'price' => $this->price,
             'unit_price' => $this->unitPrice(),

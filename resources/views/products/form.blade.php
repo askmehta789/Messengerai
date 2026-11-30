@@ -15,6 +15,9 @@
         @csrf
         @if ($product->exists) @method('put') @endif
 
+        @php
+            $selected = collect(old('page_ids', $selectedPageIds))->map(fn ($id) => (int) $id)->all();
+        @endphp
         <div class="card">
             <h2><span class="card-icon">🏷️</span> Details</h2>
             <div class="grid-2">
@@ -24,16 +27,6 @@
                 <label>Price
                     <input name="price" value="{{ old('price', $product->price) }}" placeholder="Rs. 2,499">
                 </label>
-                <label>Page
-                    <select name="page_id" @unless (auth()->user()->isAdmin()) required @endunless>
-                        @if (auth()->user()->isAdmin())
-                            <option value="">All pages (shared)</option>
-                        @endif
-                        @foreach ($pages as $page)
-                            <option value="{{ $page->id }}" @selected((string) old('page_id', $product->page_id) === (string) $page->id)>{{ $page->name }}</option>
-                        @endforeach
-                    </select>
-                </label>
                 <label>Visibility
                     <input type="hidden" name="active" value="0">
                     <span class="check"><input type="checkbox" name="active" value="1" @checked(old('active', $product->exists ? $product->active : true))> Show in chats and let the AI offer it</span>
@@ -42,6 +35,37 @@
             <label>Description <small class="muted">sizes, colours, stock, offer… the AI uses this to answer questions</small>
                 <textarea name="description" rows="4" placeholder="Pack of 5 items. Available in red and gold. Offer valid until Dashain.">{{ old('description', $product->description) }}</textarea>
             </label>
+        </div>
+
+        <div class="card">
+            <h3 class="form-sub" style="margin-top:0">
+                <span class="card-icon">📄</span> Pages
+                <small class="muted">leave none ticked to share this product with every page</small>
+            </h3>
+            @if ($pages->isEmpty())
+                <p class="muted">No pages connected yet.</p>
+            @else
+                <div class="row" style="margin-bottom:8px">
+                    <input type="search" id="page-search" placeholder="Search pages…" style="max-width:260px">
+                    <button type="button" class="btn btn-ghost btn-sm" data-select-pages="all">Select all</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-select-pages="none">Clear (share with every page)</button>
+                </div>
+                <div class="page-checks" id="page-checks">
+                    @foreach ($pages as $page)
+                        <label class="page-check" data-page-name="{{ mb_strtolower($page->name) }}">
+                            <input type="checkbox" name="page_ids[]" value="{{ $page->id }}" @checked(in_array($page->id, $selected, true))>
+                            <span>
+                                @if ($page->picture_url)
+                                    <img class="avatar" src="{{ $page->picture_url }}" alt="" referrerpolicy="no-referrer">
+                                @else
+                                    <span class="avatar avatar-letter" style="--h:{{ crc32($page->name) % 360 }}">{{ mb_strtoupper(mb_substr($page->name, 0, 1)) }}</span>
+                                @endif
+                                {{ $page->name }}
+                            </span>
+                        </label>
+                    @endforeach
+                </div>
+            @endif
         </div>
 
         <div class="card">
@@ -97,6 +121,23 @@
 
 @push('scripts')
 <script>
+(() => {
+    const checks = document.getElementById('page-checks');
+    if (checks) {
+        const search = document.getElementById('page-search');
+        search.addEventListener('input', () => {
+            const term = search.value.trim().toLowerCase();
+            checks.querySelectorAll('.page-check').forEach(label => {
+                label.hidden = term !== '' && !label.dataset.pageName.includes(term);
+            });
+        });
+        document.querySelectorAll('[data-select-pages]').forEach(btn => btn.addEventListener('click', () => {
+            checks.querySelectorAll('input[name="page_ids[]"]').forEach(cb => {
+                if (!cb.closest('.page-check').hidden) cb.checked = btn.dataset.selectPages === 'all';
+            });
+        }));
+    }
+})();
 (() => {
     const input = document.getElementById('files');
     const zone = document.getElementById('dropzone');

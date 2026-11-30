@@ -131,7 +131,7 @@ class InboxController extends Controller
     {
         $products = Product::forPage($conversation->page_id)
             ->where('active', true)
-            ->with('media')
+            ->with(['media', 'pages'])
             ->orderBy('name')
             ->get();
 

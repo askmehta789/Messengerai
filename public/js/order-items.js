@@ -16,7 +16,7 @@ window.OrderItems = (() => {
 
         const available = () => {
             const page = opts.pageId();
-            return products.filter(p => p.page_id === null || p.page_id === page);
+            return products.filter(p => p.page_ids.length === 0 || p.page_ids.includes(page));
         };
 
         function fillSelect(row) {

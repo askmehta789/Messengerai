@@ -81,11 +81,11 @@ class DemoSeeder extends Seeder
         ];
         foreach ($products as [$page, $name, $price, $description, $colours]) {
             $product = Product::updateOrCreate(['name' => $name], [
-                'page_id' => $page?->id,
                 'price' => $price,
                 'description' => $description,
                 'active' => true,
             ]);
+            $product->pages()->sync($page ? [$page->id] : []);
             $product->media->each->delete();
             foreach ($colours as $i => $colour) {
                 if ($path = $this->demoImage($name, $colour)) {
