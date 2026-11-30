@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Models\AiTrainingExample;
 use App\Models\Conversation;
 use App\Models\Product;
 use App\Models\Setting;
@@ -15,6 +16,9 @@ class AiResponder
 
     /** How many recent messages are sent to the AI. */
     private const HISTORY = 20;
+
+    /** How many learned training examples are sent to the AI. */
+    private const TRAINING_EXAMPLES = 25;
 
     public const PROVIDERS = [
         'openai' => 'OpenAI (ChatGPT)',
@@ -81,6 +85,7 @@ class AiResponder
         $pageInfo = trim((string) $page->ai_instructions);
         $handoff = self::HANDOFF;
         $catalog = $this->catalog($conversation);
+        $learned = $this->trainingExamplesPrompt($page->id);
 
         return <<<PROMPT
         You are the customer support assistant for the Facebook Page "{$page->name}", replying to customers in Facebook Messenger.
@@ -104,19 +109,39 @@ class AiResponder
 
         Products:
         {$catalog}
+
+        Examples of how you were corrected before (follow these exactly whenever a similar question comes up; they override the general rules above):
+        {$learned}
         PROMPT;
     }
 
-    /** Active products of this page (and shared ones), one line each. */
+    /** Human-corrected examples for this page, formatted as a few-shot block. */
+    public function trainingExamplesPrompt(?int $pageId): string
+    {
+        $examples = AiTrainingExample::forPage($pageId)
+            ->latest('id')
+            ->limit(self::TRAINING_EXAMPLES)
+            ->get()
+            ->reverse()
+            ->values();
+
+        if ($examples->isEmpty()) {
+            return '(none yet)';
+        }
+
+        return $examples->map(fn ($e, $i) => ($i + 1).". Customer: \"{$e->customer_message}\"\n   Correct reply: \"{$e->correct_answer}\"")
+            ->implode("\n\n");
+    }
+
+    /** Active products of this page (and shared ones), one line each. Shared-only when there is no page. */
     public function catalog(Conversation $conversation): string
     {
-        $lines = Product::forPage($conversation->page_id)
-            ->where('active', true)
-            ->with('media')
-            ->orderBy('name')
-            ->limit(200)
-            ->get()
-            ->map->catalogLine();
+        $query = Product::where('active', true)->with('media');
+        $query = $conversation->page_id === null
+            ? $query->whereNull('page_id')
+            : $query->forPage($conversation->page_id);
+
+        $lines = $query->orderBy('name')->limit(200)->get()->map->catalogLine();
 
         return $lines->isEmpty() ? '(no products saved)' : $lines->implode("\n");
     }

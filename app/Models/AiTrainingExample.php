@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AiTrainingExample extends Model
+{
+    protected $fillable = [
+        'page_id', 'customer_message', 'wrong_answer', 'correct_answer', 'created_by',
+    ];
+
+    public function page(): BelongsTo
+    {
+        return $this->belongsTo(Page::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** Examples that apply to this page: the global ones (page_id null) plus this page's own. */
+    public function scopeForPage(Builder $query, ?int $pageId): Builder
+    {
+        return $pageId === null
+            ? $query->whereNull('page_id')
+            : $query->where(fn ($q) => $q->whereNull('page_id')->orWhere('page_id', $pageId));
+    }
+}

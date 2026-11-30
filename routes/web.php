@@ -7,6 +7,7 @@ use App\Http\Controllers\PageController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\WebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -79,6 +80,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');
         Route::post('/settings', [SettingsController::class, 'update']);
         Route::post('/settings/test', [SettingsController::class, 'test'])->name('settings.test');
+
+        Route::get('/training', [TrainingController::class, 'index'])->name('training');
+        Route::post('/training/chat', [TrainingController::class, 'chat'])->name('training.chat');
+        Route::post('/training/examples', [TrainingController::class, 'storeExample'])->name('training.examples.store');
+        Route::delete('/training/examples/{example}', [TrainingController::class, 'destroyExample'])->name('training.examples.destroy');
 
         Route::get('/team', [TeamController::class, 'index'])->name('team.index');
         Route::post('/team', [TeamController::class, 'store'])->name('team.store');
