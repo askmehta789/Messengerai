@@ -157,9 +157,10 @@ label .muted, label small { font-weight: normal; }
     background: var(--rail); display: flex; flex-direction: column; align-items: center; padding: 14px 0;
 }
 .rail-logo {
-    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff;
-    background: linear-gradient(135deg, #3b82f6, #60a5fa); margin-bottom: 22px;
+    width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
+    background: #fff; border: 1px solid rgba(0, 0, 0, .06); margin-bottom: 22px; overflow: hidden;
 }
+.rail-logo img { width: 68%; height: 68%; object-fit: contain; }
 .rail-nav { display: flex; flex-direction: column; gap: 6px; }
 .rail-nav a, .rail-btn {
     width: 56px; padding: 8px 0 6px; border-radius: 12px; color: var(--rail-text);
@@ -491,7 +492,11 @@ label .muted, label small { font-weight: normal; }
     .composer-box .btn-soft::before { content: "✨"; font-size: 15px; }
     .grid-2, .grid-3, .steps, .provider-grid { grid-template-columns: 1fr; }
     .kv { grid-template-columns: 1fr; }
-    .container { padding: 20px 14px 40px; }
+    .container, .container-wide { padding: 20px 14px 40px; }
+    .toolbar { flex-wrap: wrap; }
+    .toolbar .search { max-width: none; flex-basis: 100%; }
+    .toolbar select { width: 100%; }
+    .page-head { flex-wrap: wrap; gap: 10px; }
 }
 
 /* ================= team ================= */
