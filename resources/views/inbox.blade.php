@@ -96,20 +96,33 @@
             <strong data-ref="name"></strong>
             <span class="muted" data-ref="page"></span>
         </div>
-        <label class="switch" data-ref="switch">
-            <input type="checkbox" data-ref="ai">
-            <span class="switch-label">AI auto-reply</span>
-        </label>
-        <button class="btn btn-soft btn-sm order-btn" data-action="new-order" title="Create an order for this customer">🧾 Create order</button>
-        <button class="icon-btn" data-action="flag" data-ref="flag" data-tip="Needs human">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
-        </button>
-        <button class="icon-btn" data-action="done" data-ref="done" data-tip="Mark as done">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-        </button>
-        <button class="icon-btn" data-action="details" data-tip="Customer details">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg>
-        </button>
+        <div class="chat-menu">
+            <button type="button" class="icon-btn chat-menu-btn" data-tip="More" aria-label="More">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
+            </button>
+            <div class="chat-menu-backdrop"></div>
+            <div class="chat-menu-sheet">
+                <label class="switch" data-ref="switch">
+                    <input type="checkbox" data-ref="ai">
+                    <span class="switch-label">AI auto-reply</span>
+                </label>
+                <button class="btn btn-soft btn-sm order-btn" data-action="new-order" title="Create an order for this customer">🧾 Create order</button>
+                <div class="chat-head-tools">
+                    <button class="icon-btn" data-action="flag" data-ref="flag" data-tip="Needs human">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
+                        <span class="tool-label">Needs human</span>
+                    </button>
+                    <button class="icon-btn" data-action="done" data-ref="done" data-tip="Mark as done">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                        <span class="tool-label">Mark as done</span>
+                    </button>
+                    <button class="icon-btn" data-action="details" data-tip="Customer details">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".6" fill="currentColor"/></svg>
+                        <span class="tool-label">Customer details</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </header>
     <div class="banner banner-ad" data-ref="ad" hidden></div>
     <div class="banner banner-warn" data-ref="human" hidden>
@@ -140,8 +153,8 @@
             </label>
             <textarea data-ref="text" rows="1" placeholder="Write a reply…"></textarea>
             <button type="button" class="btn btn-soft" data-action="suggest" title="Let the AI write a draft">✨ AI draft</button>
-            <button type="submit" class="btn btn-primary send-btn" aria-label="Send">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.53L15 12 3.39 13.87z"/></svg>
+            <button type="submit" class="btn btn-primary send-btn" data-ref="send" aria-label="Send" disabled>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>
             </button>
         </div>
         <div class="composer-hint muted">Enter to send · Shift + Enter for a new line · Replying pauses the AI in this chat</div>

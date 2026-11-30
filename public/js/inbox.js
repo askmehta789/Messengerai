@@ -206,7 +206,7 @@
         c.text.addEventListener('keydown', e => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
         });
-        c.text.addEventListener('input', () => autosize(c.text));
+        c.text.addEventListener('input', () => { autosize(c.text); syncSend(); });
         c.file.addEventListener('change', () => {
             if (c.file.files[0]) uploadFile(c.file.files[0]);
             c.file.value = '';
@@ -222,8 +222,21 @@
         el.style.height = Math.min(el.scrollHeight, 160) + 'px';
     }
 
+    function syncSend() {
+        if (state.chat.send) state.chat.send.disabled = state.chat.text.value.trim() === '';
+    }
+
     // Bound once: the chat pane's content is replaced on every open.
     chatEl.addEventListener('click', async e => {
+        if (e.target.closest('.chat-menu-backdrop')) {
+            e.target.closest('.chat-menu')?.classList.remove('open');
+            return;
+        }
+        const menuBtn = e.target.closest('.chat-menu-btn');
+        if (menuBtn) {
+            menuBtn.closest('.chat-menu')?.classList.toggle('open');
+            return;
+        }
         const mediaBtn = e.target.closest('[data-send-media]');
         if (mediaBtn) return sendProductMedia([Number(mediaBtn.dataset.sendMedia)], mediaBtn);
         const allBtn = e.target.closest('[data-send-all]');
@@ -237,6 +250,7 @@
             const t = state.chat.text;
             t.value = [p.name + (p.price ? ` - ${p.price}` : ''), p.description].filter(Boolean).join('\n');
             autosize(t);
+            syncSend();
             t.focus();
             state.chat.picker.hidden = true;
             return;
@@ -246,11 +260,13 @@
             const t = state.chat.text;
             t.value = QUICK[Number(quick.dataset.quick)];
             autosize(t);
+            syncSend();
             t.focus();
             return;
         }
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (!action || !state.activeId) return;
+        e.target.closest('.chat-menu')?.classList.remove('open');
         try {
             if (action === 'back') inboxEl.classList.remove('show-chat');
             if (action === 'details') toggleDetails();
@@ -371,6 +387,8 @@
         if (!text || state.sending) return;
         state.sending = true;
         state.chat.text.disabled = true;
+        state.chat.send.disabled = true;
+        state.chat.send.classList.add('loading');
         try {
             await api(`/inbox/conversations/${state.activeId}/reply`, { method: 'POST', body: JSON.stringify({ text }) });
             state.chat.text.value = '';
@@ -382,6 +400,8 @@
         } finally {
             state.sending = false;
             state.chat.text.disabled = false;
+            state.chat.send.classList.remove('loading');
+            syncSend();
             state.chat.text.focus();
         }
     }
@@ -395,6 +415,7 @@
             const data = await api(`/inbox/conversations/${state.activeId}/suggest`, { method: 'POST' });
             state.chat.text.value = data.text;
             autosize(state.chat.text);
+            syncSend();
             state.chat.text.focus();
         } finally {
             btn.disabled = false;

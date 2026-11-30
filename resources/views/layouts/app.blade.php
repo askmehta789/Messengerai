@@ -16,7 +16,7 @@
     <link rel="icon" type="image/png" href="{{ asset('images/logo-mark.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Michroma&display=swap">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
 </head>
 <body class="@yield('body-class') @auth has-rail @endauth">
@@ -112,7 +112,6 @@
     @yield('content')
 </div>
 
-@auth
 <script>
 function toggleTheme(){
     var dark = document.body.classList.toggle('dark');
@@ -122,7 +121,6 @@ document.querySelectorAll('.rail-more-backdrop').forEach(function (b) {
     b.addEventListener('click', function () { b.closest('.rail-more').removeAttribute('open'); });
 });
 </script>
-@endauth
 <script>
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {}));
