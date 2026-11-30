@@ -250,7 +250,7 @@ class OrderController extends Controller
             'source' => 'agent',
             'user_id' => $request->user()->id,
         ]), $data, $conversation->page_id);
-        $service->markConversation($conversation);
+        $service->markConversation($conversation, $order->customer_name);
 
         $sent = null;
         if ($request->boolean('send_confirmation')) {

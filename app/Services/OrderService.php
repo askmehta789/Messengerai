@@ -77,13 +77,20 @@ class OrderService
         });
     }
 
-    /** After an order is created from a chat: label the chat "Ordered". */
-    public function markConversation(Conversation $conversation): void
+    /**
+     * After an order is created from a chat: label the chat "Ordered", and fill in
+     * the customer's name if Meta never gave us one (it shows as "Facebook user" otherwise).
+     */
+    public function markConversation(Conversation $conversation, ?string $customerName = null): void
     {
         $labels = $conversation->labels ?? [];
         if (! in_array('Ordered', $labels, true)) {
             $labels[] = 'Ordered';
             $conversation->update(['labels' => $labels]);
+        }
+
+        if ($customerName && ! $conversation->customer_name) {
+            $conversation->update(['customer_name' => $customerName]);
         }
     }
 
@@ -138,7 +145,7 @@ class OrderService
             'items' => $items,
         ], $conversation->page_id);
 
-        $this->markConversation($conversation);
+        $this->markConversation($conversation, $order->customer_name);
 
         return $order;
     }
