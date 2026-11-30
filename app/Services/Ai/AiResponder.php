@@ -138,7 +138,7 @@ class AiResponder
     {
         $query = Product::where('active', true)->with('media');
         $query = $conversation->page_id === null
-            ? $query->whereNull('page_id')
+            ? $query->doesntHave('pages')
             : $query->forPage($conversation->page_id);
 
         $lines = $query->orderBy('name')->limit(200)->get()->map->catalogLine();
