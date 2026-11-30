@@ -79,16 +79,37 @@ class MessengerWebhook
     private function conversation(Page $page, string $psid): Conversation
     {
         $conversation = Conversation::firstOrNew(['page_id' => $page->id, 'psid' => $psid]);
+        $isNew = ! $conversation->exists;
 
-        if (! $conversation->exists) {
-            $profile = $this->graph->customerProfile($page, $psid);
-            $conversation->customer_name = $profile['name'];
-            $conversation->customer_pic = $profile['pic'];
-            $conversation->save();
+        // Meta often blocks the name/pic lookup for a new PSID; keep retrying on
+        // later messages instead of giving up forever after the first attempt.
+        if ($isNew || ! $conversation->customer_name) {
+            $changed = $this->applyProfile($conversation, $page, $psid);
+            if ($isNew || $changed) {
+                $conversation->save();
+            }
         }
         $conversation->setRelation('page', $page);
 
         return $conversation;
+    }
+
+    /** Fetch the customer's profile and apply any new name/pic. Returns true if something changed. */
+    private function applyProfile(Conversation $conversation, Page $page, string $psid): bool
+    {
+        $profile = $this->graph->customerProfile($page, $psid);
+        $changed = false;
+
+        if ($profile['name'] && $conversation->customer_name !== $profile['name']) {
+            $conversation->customer_name = $profile['name'];
+            $changed = true;
+        }
+        if ($profile['pic'] && $conversation->customer_pic !== $profile['pic']) {
+            $conversation->customer_pic = $profile['pic'];
+            $changed = true;
+        }
+
+        return $changed;
     }
 
     private function incoming(Conversation $conversation, ?string $mid, ?string $text, array $attachments, Carbon $at): void
