@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
 </head>
 <body class="@yield('body-class') @auth has-rail @endauth">
+<script>(function(){try{if(localStorage.getItem('inbox_dark')==='1')document.body.classList.add('dark');}catch(e){}})();</script>
 @auth
 <aside class="rail">
     <a class="rail-logo" href="{{ route('inbox') }}" title="{{ config('app.name') }}">
@@ -44,13 +45,19 @@
         </a>
         @endif
     </nav>
-    <form method="post" action="{{ route('logout') }}" class="rail-bottom">
-        @csrf
-        <span class="rail-user" title="{{ auth()->user()->name }} ({{ auth()->user()->isAdmin() ? 'Admin' : 'Agent' }})">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
-        <button class="rail-btn" data-tip="Log out" aria-label="Log out">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+    <div class="rail-bottom">
+        <button type="button" class="rail-btn theme-toggle" onclick="toggleTheme()" data-tip="Toggle dark mode" aria-label="Toggle dark mode">
+            <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
         </button>
-    </form>
+        <span class="rail-user" title="{{ auth()->user()->name }} ({{ auth()->user()->isAdmin() ? 'Admin' : 'Agent' }})">{{ mb_strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}</span>
+        <form method="post" action="{{ route('logout') }}">
+            @csrf
+            <button class="rail-btn" data-tip="Log out" aria-label="Log out">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+            </button>
+        </form>
+    </div>
 </aside>
 @endauth
 
@@ -65,6 +72,14 @@
     @yield('content')
 </div>
 
+@auth
+<script>
+function toggleTheme(){
+    var dark = document.body.classList.toggle('dark');
+    try { localStorage.setItem('inbox_dark', dark ? '1' : '0'); } catch (e) {}
+}
+</script>
+@endauth
 @stack('scripts')
 </body>
 </html>

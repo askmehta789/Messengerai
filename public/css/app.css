@@ -1,64 +1,70 @@
-/* ================= tokens ================= */
+/* ================= tokens =================
+   Matches the MyStore ERP theme: clean, light, Inter font, blue brand. */
 :root {
-    --bg: #f0f2f5;
+    --bg: #f3f4f8;
     --panel: #ffffff;
-    --panel-2: #f7f8fa;
-    --text: #1c1e21;
-    --muted: #65676b;
-    --border: #e4e6eb;
-    --border-strong: #ced0d4;
-    --hover: #f2f3f5;
-    --active: #ebf3ff;
-    --primary: #0866ff;
-    --primary-dark: #0556d6;
-    --primary-soft: #e7f0ff;
-    --ok: #2e9b4a;
-    --ok-soft: #e3f5e8;
-    --warn: #b26a00;
-    --warn-soft: #fff4d6;
-    --danger: #e41e3f;
-    --danger-soft: #fde8eb;
-    --purple: #7b4dff;
-    --purple-soft: #f0eaff;
-    --bubble-in: #f0f2f5;
-    --bubble-ai: linear-gradient(135deg, #0866ff 0%, #4f6bff 100%);
-    --bubble-agent: linear-gradient(135deg, #6b4dff 0%, #9b5cff 100%);
-    --rail: #0f1b2d;
-    --rail-text: #9aa7bd;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 2px 8px rgba(0, 0, 0, .04);
-    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .14);
-    --radius: 12px;
+    --panel-2: #f8fafc;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e9edf3;
+    --border-strong: #ced3dc;
+    --hover: #f1f5f9;
+    --active: #eef4ff;
+    --primary: #3b82f6;
+    --primary-dark: #3568d8;
+    --primary-soft: #eff6ff;
+    --ok: #16a34a;
+    --ok-soft: #dcfce7;
+    --warn: #d97706;
+    --warn-soft: #fef3c7;
+    --danger: #dc2626;
+    --danger-soft: #fee2e2;
+    --purple: #7c3aed;
+    --purple-soft: #ede9fe;
+    --bubble-in: #f1f5f9;
+    --bubble-ai: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+    --bubble-agent: linear-gradient(135deg, #7c3aed 0%, #a78bfa 100%);
+    --rail: #111a2e;
+    --rail-text: #8aa0bd;
+    --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 2px 8px rgba(15, 23, 42, .04);
+    --shadow-lg: 0 6px 24px rgba(15, 23, 42, .09);
+    --radius: 14px;
     --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #0b0f14;
-        --panel: #151a21;
-        --panel-2: #1b2129;
-        --text: #e4e6eb;
-        --muted: #9aa3ae;
-        --border: #262d36;
-        --border-strong: #353d48;
-        --hover: #1e252e;
-        --active: #17283f;
-        --primary: #3d8bff;
-        --primary-dark: #2b78ef;
-        --primary-soft: #16263d;
-        --ok: #4cc26a;
-        --ok-soft: #13291b;
-        --warn: #f0b545;
-        --warn-soft: #2d2412;
-        --danger: #ff5c77;
-        --danger-soft: #331820;
-        --purple: #a98bff;
-        --purple-soft: #231c3a;
-        --bubble-in: #232a33;
-        --rail: #070a0e;
-        --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-        --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5);
-    }
+/* Dark mode is an explicit user choice (body.dark), not just OS preference —
+   toggled by the rail's theme button and remembered in localStorage. */
+body.dark {
+    --bg: #0b1220;
+    --panel: #111a2e;
+    --panel-2: #0f1828;
+    --text: #e8edf6;
+    --muted: #8aa0bd;
+    --border: #1e2a44;
+    --border-strong: #2a3b5c;
+    --hover: #16213a;
+    --active: #12224a;
+    --primary: #60a5fa;
+    --primary-dark: #3b82f6;
+    --primary-soft: #12224a;
+    --ok: #16a34a;
+    --ok-soft: #06281f;
+    --warn: #d97706;
+    --warn-soft: #2a1f06;
+    --danger: #dc2626;
+    --danger-soft: #2a0a14;
+    --purple: #7c3aed;
+    --purple-soft: #1c1440;
+    --bubble-in: #16213a;
+    --rail: #0c1425;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5);
 }
+
+/* ---- theme toggle button ---- */
+.theme-toggle .icon-sun { display: none; }
+body.dark .theme-toggle .icon-sun { display: block; }
+body.dark .theme-toggle .icon-moon { display: none; }
 
 /* ================= base ================= */
 * { box-sizing: border-box; }
@@ -152,7 +158,7 @@ label .muted, label small { font-weight: normal; }
 }
 .rail-logo {
     width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff;
-    background: linear-gradient(135deg, #0866ff, #a033ff); margin-bottom: 22px;
+    background: linear-gradient(135deg, #3b82f6, #60a5fa); margin-bottom: 22px;
 }
 .rail-nav { display: flex; flex-direction: column; gap: 6px; }
 .rail-nav a, .rail-btn {
