@@ -168,6 +168,7 @@ label .muted, label small { font-weight: normal; }
     display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600;
     background: none; border: none; cursor: pointer; text-decoration: none !important;
 }
+.nav-icon { display: inline-flex; align-items: center; justify-content: center; }
 .rail-nav a:hover, .rail-btn:hover, .rail-nav summary:hover { background: rgba(255, 255, 255, .07); color: #fff; }
 .rail-nav a.active, .rail-nav summary.active { background: rgba(61, 139, 255, .18); color: #fff; }
 .rail-nav a.active svg, .rail-nav summary.active svg { color: #5fa0ff; }
@@ -482,13 +483,14 @@ label .muted, label small { font-weight: normal; }
     }
     .rail .rail-logo, .rail-user { display: none; }
     .rail-nav { flex-direction: row; flex: 1; gap: 2px; justify-content: space-around; position: relative; }
-    .rail-nav a, .rail-nav summary, .rail-bottom .rail-btn { flex: 1; max-width: 88px; width: auto; border-radius: 16px; transition: background .15s, transform .1s; }
-    .rail-nav a.active, .rail-nav summary.active { background: rgba(61, 139, 255, .22); }
-    .rail-nav a:active, .rail-nav summary:active, .rail-bottom .rail-btn:active { transform: scale(.92); }
+    .rail-nav a, .rail-nav summary, .rail-bottom .rail-btn { flex: 1; max-width: 88px; width: auto; border-radius: 16px; background: none; }
+    .nav-icon { width: 46px; height: 30px; border-radius: 999px; transition: background .15s, transform .1s; }
+    .rail-nav a.active .nav-icon, .rail-nav summary.active .nav-icon { background: rgba(61, 139, 255, .22); }
+    .rail-nav a:active .nav-icon, .rail-nav summary:active .nav-icon, .rail-bottom .rail-btn:active .nav-icon { transform: scale(.88); }
     .rail-bottom { margin: 0; flex-direction: row; gap: 2px; }
     .rail-nav a.rail-admin-link { display: none; }
     .rail-more { display: block; }
-    .rail-more[open] summary { background: rgba(61, 139, 255, .22); }
+    .rail-more[open] summary .nav-icon { background: rgba(61, 139, 255, .22); }
     .rail-more-backdrop { display: none; }
     .rail-more[open] .rail-more-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0, 0, 0, .25); }
     .rail-more-sheet {
@@ -527,6 +529,10 @@ label .muted, label small { font-weight: normal; }
     .toolbar .search { max-width: none; flex-basis: 100%; }
     .toolbar select { width: 100%; }
     .page-head { flex-wrap: wrap; gap: 10px; }
+    /* iOS zooms the page in when a focused input is smaller than 16px. */
+    input, select, textarea { font-size: 16px; }
+    .btn { min-height: 42px; }
+    .btn-sm { min-height: 36px; }
 }
 
 /* ================= team ================= */
