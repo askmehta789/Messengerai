@@ -346,6 +346,7 @@
             ai: '<span class="ai-chip">✨ AI</span>' + (m.ai_model ? ` <span class="muted">${esc(m.ai_model)}</span>` : ''),
             agent: `Sent by <strong>${esc(m.sender_name || 'agent')}</strong>`,
             business_suite: 'Sent from Business Suite',
+            followup: '<span class="ai-chip">🔔 Follow-up</span>',
         }[m.sender_type] || '';
         const atts = (m.attachments || []).map(a => {
             if (a.type === 'image' && a.url) return `<a href="${esc(a.url)}" target="_blank" rel="noopener"><img class="att-img" src="${esc(a.url)}" alt="image" referrerpolicy="no-referrer"></a>`;

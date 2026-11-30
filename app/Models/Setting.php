@@ -27,6 +27,9 @@ class Setting extends Model
         'ai_schedule_days' => '0,1,2,3,4,5,6',
         'ai_schedule_start' => '00:00',
         'ai_schedule_end' => '23:59',
+        'followup_enabled' => '0',
+        'followup_after_minutes' => '60',
+        'followup_message' => "Hi! Just checking in \u{1F60A} let us know if you still have questions or want to place your order.",
     ];
 
     protected $primaryKey = 'key';

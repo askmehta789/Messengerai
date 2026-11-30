@@ -49,6 +49,8 @@ class SettingsController extends Controller
             'ai_schedule_days.*' => ['integer', 'min:0', 'max:6'],
             'ai_schedule_start' => ['required', 'date_format:H:i'],
             'ai_schedule_end' => ['required', 'date_format:H:i'],
+            'followup_after_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
+            'followup_message' => ['required', 'string', 'max:1000'],
         ]);
 
         $scheduleDays = $data['ai_schedule_days'] ?? [];
@@ -64,6 +66,7 @@ class SettingsController extends Controller
         Setting::put('ai_master_enabled', $request->boolean('ai_master_enabled') ? '1' : '0');
         Setting::put('ai_schedule_enabled', $request->boolean('ai_schedule_enabled') ? '1' : '0');
         Setting::put('ai_schedule_days', implode(',', $scheduleDays));
+        Setting::put('followup_enabled', $request->boolean('followup_enabled') ? '1' : '0');
         if ($request->boolean('remove_key')) {
             Setting::put('ai_api_key', '');
         }

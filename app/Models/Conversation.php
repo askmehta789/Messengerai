@@ -11,7 +11,7 @@ class Conversation extends Model
 {
     protected $fillable = [
         'page_id', 'psid', 'customer_name', 'customer_pic', 'last_message_text',
-        'last_message_from', 'last_message_at', 'last_customer_message_at',
+        'last_message_from', 'last_message_at', 'last_customer_message_at', 'followup_sent_at',
         'unread_count', 'ai_enabled', 'ai_paused_until', 'needs_human', 'status',
         'ad_id', 'ad_title', 'ad_context', 'labels', 'notes',
     ];
@@ -32,6 +32,7 @@ class Conversation extends Model
         return [
             'last_message_at' => 'datetime',
             'last_customer_message_at' => 'datetime',
+            'followup_sent_at' => 'datetime',
             'ai_paused_until' => 'datetime',
             'ai_enabled' => 'boolean',
             'needs_human' => 'boolean',
@@ -78,6 +79,17 @@ class Conversation extends Model
         }
 
         return $this->ai_paused_until === null || $this->ai_paused_until->isPast();
+    }
+
+    /** Gone quiet after the customer's last message, and no follow-up sent since then. */
+    public function scopeDueForFollowup(Builder $query, int $afterMinutes): Builder
+    {
+        return $query->where('status', '!=', 'done')
+            ->whereNotNull('last_customer_message_at')
+            ->where('last_customer_message_at', '<=', now()->subMinutes($afterMinutes))
+            ->where('last_customer_message_at', '>', now()->subHours(23)->subMinutes(30))
+            ->where(fn ($q) => $q->whereNull('followup_sent_at')
+                ->orWhereColumn('followup_sent_at', '<', 'last_customer_message_at'));
     }
 
     /** Pause the AI because a human took over. Hours <= 0 means until resumed manually. */

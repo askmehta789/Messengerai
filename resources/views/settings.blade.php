@@ -118,6 +118,24 @@ If the customer asks the price, tell the price and ask if they want to order.">{
         </div>
 
         <div class="card">
+            <h2><span class="card-icon">🔔</span> Follow-up messages</h2>
+            <label class="check" style="margin-bottom:14px">
+                <input type="checkbox" name="followup_enabled" value="1" @checked($settings['followup_enabled'] === '1')>
+                Automatically send one follow-up when a customer goes quiet
+            </label>
+            <div class="grid-2">
+                <label>After how long of silence (minutes)
+                    <input type="number" name="followup_after_minutes" min="5" max="1440" value="{{ $settings['followup_after_minutes'] }}">
+                    <small class="muted">Must stay under 24 hours (1440 min) &mdash; Messenger only allows free messages within that window.</small>
+                </label>
+                <label>Follow-up message
+                    <input name="followup_message" value="{{ $settings['followup_message'] }}">
+                </label>
+            </div>
+            <p class="muted" style="margin:10px 0 0">Sent once per quiet period &mdash; it won't repeat until the customer messages again and then goes quiet a second time. Runs every few minutes via a server cron job.</p>
+        </div>
+
+        <div class="card">
             <h2><span class="card-icon">💬</span> Quick replies <small class="muted">one per line, shown above the reply box</small></h2>
             <textarea name="quick_replies" rows="5">{{ $settings['quick_replies'] }}</textarea>
         </div>
