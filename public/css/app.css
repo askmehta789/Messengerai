@@ -67,9 +67,10 @@ body.dark .theme-toggle .icon-sun { display: block; }
 body.dark .theme-toggle .icon-moon { display: none; }
 
 /* ================= base ================= */
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overscroll-behavior-y: none; }
 body { font-family: var(--font); font-size: 14px; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+a, button, .rail-nav a, .btn, .chip, .tab, .channel { touch-action: manipulation; }
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 h1 { font-size: 24px; margin: 0 0 4px; letter-spacing: -.02em; }
@@ -162,15 +163,25 @@ label .muted, label small { font-weight: normal; }
 }
 .rail-logo img { width: 68%; height: 68%; object-fit: contain; }
 .rail-nav { display: flex; flex-direction: column; gap: 6px; }
-.rail-nav a, .rail-btn {
+.rail-nav a, .rail-btn, .rail-nav summary {
     width: 56px; padding: 8px 0 6px; border-radius: 12px; color: var(--rail-text);
     display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600;
     background: none; border: none; cursor: pointer; text-decoration: none !important;
 }
-.rail-nav a:hover, .rail-btn:hover { background: rgba(255, 255, 255, .07); color: #fff; }
-.rail-nav a.active { background: rgba(61, 139, 255, .18); color: #fff; }
-.rail-nav a.active svg { color: #5fa0ff; }
+.rail-nav a:hover, .rail-btn:hover, .rail-nav summary:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.rail-nav a.active, .rail-nav summary.active { background: rgba(61, 139, 255, .18); color: #fff; }
+.rail-nav a.active svg, .rail-nav summary.active svg { color: #5fa0ff; }
 .rail-nav [data-tip]:hover::after, .rail-btn[data-tip]:hover::after { top: 50%; left: calc(100% + 10px); transform: translateY(-50%); }
+.rail-nav summary { list-style: none; }
+.rail-nav summary::-webkit-details-marker, .rail-nav summary::marker { display: none; content: ""; }
+.rail-more { display: none; }
+.rail-more-sheet a {
+    display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
+    color: var(--text); font-size: 13.5px; font-weight: 600; text-decoration: none !important;
+    width: 100%; max-width: none; white-space: nowrap;
+}
+.rail-more-sheet a:hover { background: var(--hover); }
+.rail-more-sheet a.active { color: var(--primary); background: var(--primary-soft); }
 .rail-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .rail-user {
     width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
@@ -459,13 +470,32 @@ label .muted, label small { font-weight: normal; }
     .list-pane { width: 300px; }
 }
 @media (max-width: 760px) {
-    .has-rail { padding-left: 0; padding-bottom: 60px; }
+    :root { --nav-h: 64px; }
+    .has-rail { padding-left: 0; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); }
     .inbox-page.has-rail { padding-bottom: 0; }
-    .inbox-page .main { height: calc(100vh - 60px); }
-    .rail { inset: auto 0 0 0; width: auto; height: 60px; flex-direction: row; padding: 0 12px; justify-content: space-around; }
+    .inbox-page .main { height: calc(100vh - var(--nav-h) - env(safe-area-inset-bottom)); }
+    .rail {
+        inset: auto 0 0 0; width: auto; height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+        flex-direction: row; align-items: flex-start; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+        justify-content: space-around; border-radius: 18px 18px 0 0;
+        box-shadow: 0 -6px 20px rgba(0, 0, 0, .22); border-top: 1px solid rgba(255, 255, 255, .06);
+    }
     .rail .rail-logo, .rail-user { display: none; }
-    .rail-nav { flex-direction: row; gap: 4px; }
-    .rail-bottom { margin: 0; }
+    .rail-nav { flex-direction: row; flex: 1; gap: 2px; justify-content: space-around; position: relative; }
+    .rail-nav a, .rail-nav summary, .rail-bottom .rail-btn { flex: 1; max-width: 88px; width: auto; border-radius: 16px; transition: background .15s, transform .1s; }
+    .rail-nav a.active, .rail-nav summary.active { background: rgba(61, 139, 255, .22); }
+    .rail-nav a:active, .rail-nav summary:active, .rail-bottom .rail-btn:active { transform: scale(.92); }
+    .rail-bottom { margin: 0; flex-direction: row; gap: 2px; }
+    .rail-nav a.rail-admin-link { display: none; }
+    .rail-more { display: block; }
+    .rail-more[open] summary { background: rgba(61, 139, 255, .22); }
+    .rail-more-backdrop { display: none; }
+    .rail-more[open] .rail-more-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0, 0, 0, .25); }
+    .rail-more-sheet {
+        position: fixed; z-index: 36; right: 10px; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px);
+        background: var(--panel); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 8px;
+        min-width: 200px; display: flex; flex-direction: column; gap: 2px;
+    }
     [data-tip]:hover::after { display: none; }
     .inbox-head { padding: 0 12px; }
     .stats { padding: 8px 0; gap: 6px; }

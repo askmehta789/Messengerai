@@ -2,12 +2,19 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="color-scheme" content="light dark">
     <title>@yield('title', 'Inbox') · {{ config('app.name') }}</title>
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <meta name="theme-color" content="#f3f4f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Luprah">
     <link rel="icon" type="image/png" href="{{ asset('images/logo-mark.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/logo-mark.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/apple-touch-icon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ filemtime(public_path('css/app.css')) }}">
@@ -33,22 +40,47 @@
             <span>Products</span>
         </a>
         @if (auth()->user()->isAdmin())
-        <a href="{{ route('pages.index') }}" @class(['active' => request()->routeIs('pages.*')]) data-tip="Pages">
+        <a href="{{ route('pages.index') }}" @class(['rail-admin-link', 'active' => request()->routeIs('pages.*')]) data-tip="Pages">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
             <span>Pages</span>
         </a>
-        <a href="{{ route('team.index') }}" @class(['active' => request()->routeIs('team.*')]) data-tip="Team & access">
+        <a href="{{ route('team.index') }}" @class(['rail-admin-link', 'active' => request()->routeIs('team.*')]) data-tip="Team & access">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Team</span>
         </a>
-        <a href="{{ route('settings') }}" @class(['active' => request()->routeIs('settings')]) data-tip="AI settings">
+        <a href="{{ route('settings') }}" @class(['rail-admin-link', 'active' => request()->routeIs('settings')]) data-tip="AI settings">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
             <span>AI</span>
         </a>
-        <a href="{{ route('training') }}" @class(['active' => request()->routeIs('training')]) data-tip="Train AI">
+        <a href="{{ route('training') }}" @class(['rail-admin-link', 'active' => request()->routeIs('training')]) data-tip="Train AI">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
             <span>Train AI</span>
         </a>
+        <details class="rail-more">
+            <summary data-tip="More" @class(['active' => request()->routeIs(['pages.*', 'team.*', 'settings', 'training'])])>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+                <span>More</span>
+            </summary>
+            <div class="rail-more-backdrop"></div>
+            <div class="rail-more-sheet">
+                <a href="{{ route('pages.index') }}" @class(['active' => request()->routeIs('pages.*')])>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                    <span>Pages</span>
+                </a>
+                <a href="{{ route('team.index') }}" @class(['active' => request()->routeIs('team.*')])>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Team &amp; access</span>
+                </a>
+                <a href="{{ route('settings') }}" @class(['active' => request()->routeIs('settings')])>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+                    <span>AI settings</span>
+                </a>
+                <a href="{{ route('training') }}" @class(['active' => request()->routeIs('training')])>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
+                    <span>Train AI</span>
+                </a>
+            </div>
+        </details>
         @endif
     </nav>
     <div class="rail-bottom">
@@ -84,8 +116,16 @@ function toggleTheme(){
     var dark = document.body.classList.toggle('dark');
     try { localStorage.setItem('inbox_dark', dark ? '1' : '0'); } catch (e) {}
 }
+document.querySelectorAll('.rail-more-backdrop').forEach(function (b) {
+    b.addEventListener('click', function () { b.closest('.rail-more').removeAttribute('open'); });
+});
 </script>
 @endauth
+<script>
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {}));
+}
+</script>
 @stack('scripts')
 </body>
 </html>
