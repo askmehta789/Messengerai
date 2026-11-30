@@ -29,7 +29,8 @@ class InboxController extends Controller
 
         return view('inbox', [
             'pages' => Page::visibleTo($request->user())->orderBy('name')->get(['id', 'name', 'picture_url']),
-            'aiConfigured' => AiResponder::configured(),
+            'aiConfigured' => AiResponder::configured() && Setting::get('ai_master_enabled') === '1',
+            'aiMasterOff' => AiResponder::configured() && Setting::get('ai_master_enabled') !== '1',
             'aiLabel' => AiResponder::PROVIDERS[$provider] ?? $provider,
             'aiModel' => Setting::get('ai_model') ?: (AiResponder::MODEL_SUGGESTIONS[$provider][0] ?? ''),
             'labels' => Conversation::LABELS,

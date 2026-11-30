@@ -61,6 +61,7 @@ class SettingsController extends Controller
             }
             Setting::put($key, $value === null ? '' : (string) $value);
         }
+        Setting::put('ai_master_enabled', $request->boolean('ai_master_enabled') ? '1' : '0');
         Setting::put('ai_schedule_enabled', $request->boolean('ai_schedule_enabled') ? '1' : '0');
         Setting::put('ai_schedule_days', implode(',', $scheduleDays));
         if ($request->boolean('remove_key')) {

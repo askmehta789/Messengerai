@@ -22,6 +22,7 @@ class Setting extends Model
         'quick_replies' => "Namaste! How can we help you?\n"
             ."Please share your phone number and full address to place the order.\n"
             .'Thank you for your order! It will be delivered in 2-4 days.',
+        'ai_master_enabled' => '1',
         'ai_schedule_enabled' => '0',
         'ai_schedule_days' => '0,1,2,3,4,5,6',
         'ai_schedule_start' => '00:00',

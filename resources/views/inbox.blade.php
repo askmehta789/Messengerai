@@ -25,7 +25,7 @@
             @if ($aiConfigured)
                 <span><strong>AI on</strong> · {{ $aiModel }}</span>
             @else
-                <span><strong>AI off</strong> · {{ $isAdmin ? 'add an API key' : 'ask an admin' }}</span>
+                <span><strong>AI off</strong> · {{ $aiMasterOff ? 'turned off in settings' : ($isAdmin ? 'add an API key' : 'ask an admin') }}</span>
             @endif
         </{{ $isAdmin ? 'a' : 'span' }}>
     </div>

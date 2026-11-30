@@ -22,6 +22,17 @@
 
     <form method="post" action="{{ route('settings') }}" id="settings-form">
         @csrf
+        <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div>
+                <h2 style="margin-bottom:2px"><span class="card-icon">⏻</span> AI auto-reply</h2>
+                <p class="muted" style="margin:0">Master switch for every page and chat. Turn this off to pause all automatic AI replies instantly, without touching your API key or per-page settings.</p>
+            </div>
+            <label class="switch">
+                <input type="checkbox" name="ai_master_enabled" value="1" @checked($settings['ai_master_enabled'] === '1')>
+                <span class="switch-label">AI auto-reply</span>
+            </label>
+        </div>
+
         <div class="card">
             <h2><span class="card-icon">🤖</span> AI provider</h2>
             <div class="provider-grid">

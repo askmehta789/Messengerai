@@ -73,7 +73,7 @@ class Conversation extends Model
     /** Whether the AI is currently allowed to answer in this conversation. */
     public function aiActive(): bool
     {
-        if (! $this->ai_enabled || ! $this->page->ai_enabled || ! Setting::aiScheduleAllowsNow()) {
+        if (! $this->ai_enabled || ! $this->page->ai_enabled || Setting::get('ai_master_enabled') !== '1' || ! Setting::aiScheduleAllowsNow()) {
             return false;
         }
 
