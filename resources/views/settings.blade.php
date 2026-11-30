@@ -78,6 +78,35 @@ If the customer asks the price, tell the price and ask if they want to order.">{
         </div>
 
         <div class="card">
+            <h2><span class="card-icon">🕒</span> Schedule</h2>
+            <label class="check" style="margin-bottom:14px">
+                <input type="checkbox" name="ai_schedule_enabled" value="1" @checked($settings['ai_schedule_enabled'] === '1')>
+                Only let the AI reply automatically during these hours
+            </label>
+            <div class="grid-3">
+                <label>Starts at
+                    <input type="time" name="ai_schedule_start" value="{{ $settings['ai_schedule_start'] }}">
+                </label>
+                <label>Stops at
+                    <input type="time" name="ai_schedule_end" value="{{ $settings['ai_schedule_end'] }}">
+                    <small class="muted">Start after stop means an overnight window (e.g. 22:00 &rarr; 06:00).</small>
+                </label>
+                <label>Days
+                    @php $activeDays = explode(',', $settings['ai_schedule_days']); @endphp
+                    <div class="row" style="margin-top:6px;flex-wrap:wrap">
+                        @foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $i => $day)
+                            <label class="check" style="margin:0 10px 0 0">
+                                <input type="checkbox" name="ai_schedule_days[]" value="{{ $i }}" @checked(in_array((string) $i, $activeDays, true))>
+                                {{ $day }}
+                            </label>
+                        @endforeach
+                    </div>
+                </label>
+            </div>
+            <p class="muted" style="margin:10px 0 0">Outside this schedule, new messages are flagged <b>Needs human</b> instead of getting an AI reply &mdash; same as when the AI is turned off.</p>
+        </div>
+
+        <div class="card">
             <h2><span class="card-icon">💬</span> Quick replies <small class="muted">one per line, shown above the reply box</small></h2>
             <textarea name="quick_replies" rows="5">{{ $settings['quick_replies'] }}</textarea>
         </div>

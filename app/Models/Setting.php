@@ -22,6 +22,10 @@ class Setting extends Model
         'quick_replies' => "Namaste! How can we help you?\n"
             ."Please share your phone number and full address to place the order.\n"
             .'Thank you for your order! It will be delivered in 2-4 days.',
+        'ai_schedule_enabled' => '0',
+        'ai_schedule_days' => '0,1,2,3,4,5,6',
+        'ai_schedule_start' => '00:00',
+        'ai_schedule_end' => '23:59',
     ];
 
     protected $primaryKey = 'key';
@@ -59,5 +63,26 @@ class Setting extends Model
     public static function flushCache(): void
     {
         self::$cache = null;
+    }
+
+    /** Whether the configured auto-reply schedule allows the AI to answer right now. */
+    public static function aiScheduleAllowsNow(): bool
+    {
+        if (self::get('ai_schedule_enabled') !== '1') {
+            return true;
+        }
+
+        $days = array_filter(explode(',', (string) self::get('ai_schedule_days')), fn ($d) => $d !== '');
+        if ($days !== [] && ! in_array((string) now()->dayOfWeek, $days, true)) {
+            return false;
+        }
+
+        $time = now()->format('H:i');
+        $start = (string) self::get('ai_schedule_start', '00:00');
+        $end = (string) self::get('ai_schedule_end', '23:59');
+
+        return $start <= $end
+            ? ($time >= $start && $time <= $end)
+            : ($time >= $start || $time <= $end); // overnight window, e.g. 22:00-06:00
     }
 }

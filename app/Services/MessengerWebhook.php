@@ -35,8 +35,14 @@ class MessengerWebhook
         }
 
         foreach ($this->needsReply as $conversation) {
-            if ($conversation->aiActive() && $conversation->withinReplyWindow()) {
+            if (! $conversation->withinReplyWindow()) {
+                continue;
+            }
+            if ($conversation->aiActive()) {
                 GenerateAiReply::dispatchAfterResponse($conversation->id);
+            } elseif ($conversation->ai_enabled && $conversation->page->ai_enabled && ! Setting::aiScheduleAllowsNow()) {
+                // The AI is otherwise on, just outside its scheduled hours: flag it for a human.
+                $conversation->update(['needs_human' => true]);
             }
         }
     }

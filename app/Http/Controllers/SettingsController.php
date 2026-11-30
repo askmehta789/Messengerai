@@ -45,7 +45,14 @@ class SettingsController extends Controller
             'ai_pause_hours' => ['required', 'integer', 'min:0', 'max:720'],
             'ai_handoff_message' => ['required', 'string', 'max:1000'],
             'quick_replies' => ['nullable', 'string', 'max:10000'],
+            'ai_schedule_days' => ['nullable', 'array'],
+            'ai_schedule_days.*' => ['integer', 'min:0', 'max:6'],
+            'ai_schedule_start' => ['required', 'date_format:H:i'],
+            'ai_schedule_end' => ['required', 'date_format:H:i'],
         ]);
+
+        $scheduleDays = $data['ai_schedule_days'] ?? [];
+        unset($data['ai_schedule_days']);
 
         foreach ($data as $key => $value) {
             // Leaving the key field empty keeps the saved key.
@@ -54,6 +61,8 @@ class SettingsController extends Controller
             }
             Setting::put($key, $value === null ? '' : (string) $value);
         }
+        Setting::put('ai_schedule_enabled', $request->boolean('ai_schedule_enabled') ? '1' : '0');
+        Setting::put('ai_schedule_days', implode(',', $scheduleDays));
         if ($request->boolean('remove_key')) {
             Setting::put('ai_api_key', '');
         }
