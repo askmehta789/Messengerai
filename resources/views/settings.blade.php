@@ -136,6 +136,15 @@ If the customer asks the price, tell the price and ask if they want to order.">{
         </div>
 
         <div class="card">
+            <h2><span class="card-icon">🧾</span> Checkout form</h2>
+            <label class="check">
+                <input type="checkbox" name="checkout_form_enabled" value="1" @checked($settings['checkout_form_enabled'] === '1')>
+                When a customer is ready to buy, send them a form to fill in their own name, phone and address
+            </label>
+            <p class="muted" style="margin:10px 0 0">Off by default: the AI asks for these details in chat as before. When on, it sends a secure link instead &mdash; the customer fills it in themselves and the order is confirmed automatically on submit.</p>
+        </div>
+
+        <div class="card">
             <h2><span class="card-icon">💬</span> Quick replies <small class="muted">one per line, shown above the reply box</small></h2>
             <textarea name="quick_replies" rows="5">{{ $settings['quick_replies'] }}</textarea>
         </div>

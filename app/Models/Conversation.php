@@ -56,6 +56,11 @@ class Conversation extends Model
         return $this->hasMany(Order::class)->latest('id');
     }
 
+    public function checkoutLinks(): HasMany
+    {
+        return $this->hasMany(CheckoutLink::class)->latest('id');
+    }
+
     /** Conversations of the pages a user may see. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {

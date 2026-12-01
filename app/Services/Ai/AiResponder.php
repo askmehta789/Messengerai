@@ -86,6 +86,13 @@ class AiResponder
         $handoff = self::HANDOFF;
         $catalog = $this->catalog($conversation);
         $learned = $this->trainingExamplesPrompt($page->id);
+        $orderInstructions = Setting::get('checkout_form_enabled') === '1'
+            ? '- Taking orders: find out what the customer wants to buy (which products, quantities) and the payment method if the business offers a choice. Once that is clear and the customer has confirmed they want to order, do NOT ask them to type their name, phone number or address in chat. Instead thank them and add this at the very end of your message, on one line, using product numbers from the product list:'."\n"
+                .'  [CHECKOUT_FORM: {"payment": "cod", "items": [{"product": 12, "qty": 1}]}]'."\n"
+                .'  This sends the customer a secure link to a form where they fill in their own delivery details, and their order is confirmed automatically once they submit it. payment is one of: cod, esewa, khalti, bank. Add this marker only once per order, only after the customer has clearly confirmed they want to buy, and never for products that are not in the list.'
+            : '- Taking orders: when the customer wants to buy, collect their full name, phone number and full delivery address (and payment method if the business offers a choice). Ask only for what is still missing. When you have all of it and the customer has confirmed, thank them and add this at the very end of your message, on one line, using product numbers from the product list:'."\n"
+                .'  [ORDER: {"name": "Ram Shrestha", "phone": "98XXXXXXXX", "address": "Baneshwor, Kathmandu", "city": "Kathmandu", "payment": "cod", "items": [{"product": 12, "qty": 1}]}]'."\n"
+                .'  payment is one of: cod, esewa, khalti, bank. Add the ORDER line only once per order, never before the customer confirms, and never for products that are not in the list.';
 
         return <<<PROMPT
         You are the customer support assistant for the Facebook Page "{$page->name}", replying to customers in Facebook Messenger.
@@ -97,9 +104,7 @@ class AiResponder
         - If the customer asks something the information below does not answer, asks to talk to a person, wants to complain, or is placing a complicated order, reply politely that a team member will help them, and put {$handoff} at the very end of your message.
         - When the customer shows buying interest, guide them to the next step described in the business information (for example asking for their phone number or address).
         - When the customer asks to see a product (photo, picture, video, "photo pathaunus", "dekhaunus") and that product has photos in the product list, add [SEND_MEDIA:<product number>] at the end of your message, for example [SEND_MEDIA:12]. Its photos are then sent automatically, so do not say you cannot send photos. Use at most two of these per reply.
-        - Taking orders: when the customer wants to buy, collect their full name, phone number and full delivery address (and payment method if the business offers a choice). Ask only for what is still missing. When you have all of it and the customer has confirmed, thank them and add this at the very end of your message, on one line, using product numbers from the product list:
-          [ORDER: {"name": "Ram Shrestha", "phone": "98XXXXXXXX", "address": "Baneshwor, Kathmandu", "city": "Kathmandu", "payment": "cod", "items": [{"product": 12, "qty": 1}]}]
-          payment is one of: cod, esewa, khalti, bank. Add the ORDER line only once per order, never before the customer confirms, and never for products that are not in the list.
+        {$orderInstructions}
 
         Business information and rules:
         {$business}
@@ -150,6 +155,17 @@ class AiResponder
     public static function orderRequest(string $text): ?array
     {
         if (! preg_match('/\[ORDER:\s*(\{.*\})\s*\]/s', $text, $m)) {
+            return null;
+        }
+        $data = json_decode($m[1], true);
+
+        return is_array($data) ? $data : null;
+    }
+
+    /** The items/payment the AI wrote in a [CHECKOUT_FORM: {...}] marker, if any. */
+    public static function checkoutFormRequest(string $text): ?array
+    {
+        if (! preg_match('/\[CHECKOUT_FORM:\s*(\{.*\})\s*\]/s', $text, $m)) {
             return null;
         }
         $data = json_decode($m[1], true);
@@ -234,6 +250,7 @@ class AiResponder
         $text = str_replace(self::HANDOFF, '', $text);
         $text = preg_replace('/\[SEND_MEDIA:\s*\d+\s*\]/i', '', $text);
         $text = preg_replace('/\[ORDER:\s*\{.*\}\s*\]/s', '', $text);
+        $text = preg_replace('/\[CHECKOUT_FORM:\s*\{.*\}\s*\]/s', '', $text);
         $text = preg_replace('/\*\*(.+?)\*\*/s', '$1', $text);
 
         return trim($text);

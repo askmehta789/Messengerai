@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
@@ -17,6 +18,10 @@ Route::post('/webhook/meta', [WebhookController::class, 'receive'])->name('webho
 
 // Public privacy policy and data deletion instructions for Meta App Review.
 Route::view('/privacy', 'privacy')->name('privacy');
+
+// Public checkout form a customer fills in from a link the AI sends them in Messenger.
+Route::get('/checkout/{token}', [CheckoutController::class, 'show'])->name('checkout.show');
+Route::post('/checkout/{token}', [CheckoutController::class, 'store'])->name('checkout.store');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

@@ -6,6 +6,7 @@ use App\Models\Conversation;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\Ai\AiResponder;
+use App\Services\CheckoutService;
 use App\Services\MetaGraph;
 use App\Services\OrderService;
 use App\Services\ReplySender;
@@ -74,6 +75,18 @@ class GenerateAiReply implements ShouldQueue
             // The customer confirmed an order: save it as a pending order for the team to check.
             if ($payload = AiResponder::orderRequest($result->text)) {
                 app(OrderService::class)->fromAi($conversation, $payload);
+            }
+
+            // The customer is ready to buy: send them a link to fill in their own delivery details.
+            if (Setting::get('checkout_form_enabled') === '1' && ($formPayload = AiResponder::checkoutFormRequest($result->text))) {
+                $link = app(CheckoutService::class)->createFromAi($conversation, $formPayload);
+                if ($link) {
+                    $sender->send(
+                        $conversation,
+                        "Please fill in your delivery details here so we can confirm your order:\n".route('checkout.show', $link->token),
+                        'ai'
+                    );
+                }
             }
 
             // Send product photos/videos the AI asked for, up to 3 per product.

@@ -30,6 +30,7 @@ class Setting extends Model
         'followup_enabled' => '0',
         'followup_after_minutes' => '60',
         'followup_message' => "Hi! Just checking in \u{1F60A} let us know if you still have questions or want to place your order.",
+        'checkout_form_enabled' => '0',
     ];
 
     protected $primaryKey = 'key';
