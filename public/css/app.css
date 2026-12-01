@@ -182,13 +182,18 @@ label .muted, label small { font-weight: normal; }
 .rail-nav summary { list-style: none; }
 .rail-nav summary::-webkit-details-marker, .rail-nav summary::marker { display: none; content: ""; }
 .rail-more { display: none; }
-.rail-more-sheet a {
+.rail-more-sheet a, .rail-more-sheet button {
     display: flex; flex-direction: row; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
     color: var(--text); font-size: 13.5px; font-weight: 600; text-decoration: none !important;
-    width: 100%; max-width: none; white-space: nowrap;
+    width: 100%; max-width: none; white-space: nowrap; background: none; border: none; cursor: pointer; font-family: inherit;
 }
-.rail-more-sheet a:hover { background: var(--hover); }
+.rail-more-sheet a:hover, .rail-more-sheet button:hover { background: var(--hover); }
 .rail-more-sheet a.active { color: var(--primary); background: var(--primary-soft); }
+.rail-more-sheet form { width: 100%; }
+.rail-more-sep { height: 1px; background: var(--border); margin: 6px 4px; }
+.theme-toggle .label-light { display: none; }
+body.dark .theme-toggle .label-dark { display: none; }
+body.dark .theme-toggle .label-light { display: inline; }
 .rail-bottom { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .rail-user {
     width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
@@ -199,6 +204,17 @@ label .muted, label small { font-weight: normal; }
 .flash-ok { background: var(--ok-soft); color: var(--ok); }
 .flash-err { background: var(--danger-soft); color: var(--danger); }
 .flash-warn { background: var(--warn-soft); color: var(--warn); }
+
+.install-banner {
+    display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+    background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.install-banner img { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; }
+.install-banner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.install-banner-text strong { font-size: 13px; }
+.install-banner-text span { font-size: 11.5px; color: var(--muted); }
+#install-banner-close { width: 30px; height: 30px; flex-shrink: 0; }
+@media (min-width: 761px) { .install-banner { display: none !important; } }
 
 /* ================= avatars ================= */
 .avatar {
@@ -394,6 +410,52 @@ label .muted, label small { font-weight: normal; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .composer-hint { font-size: 11.5px; padding: 6px 4px 0; }
 
+/* ================= WhatsApp-style chat skin ================= */
+/* Scoped to .chat-pane only — the rail, inbox list and rest of the app
+   keep the product's own blue/purple branding. */
+.chat-pane {
+    --wa-header: #075e54; --wa-header-text: #ffffff; --wa-header-sub: rgba(255, 255, 255, .78);
+    --wa-wallpaper: #e5ddd5; --wa-out: #d9fdd3; --wa-in: #ffffff; --wa-text: #111b21;
+    --wa-meta: #667781; --wa-accent: #008069; --wa-accent-dark: #00695c;
+}
+body.dark .chat-pane {
+    --wa-header: #1f2c34; --wa-header-text: #e9edef; --wa-header-sub: #8696a0;
+    --wa-wallpaper: #0b141a; --wa-out: #005c4b; --wa-in: #202c33; --wa-text: #e9edef;
+    --wa-meta: #8696a0; --wa-accent: #00a884; --wa-accent-dark: #029478;
+}
+.chat-head { background: var(--wa-header); color: var(--wa-header-text); border-bottom: none; }
+.chat-head .who span { color: var(--wa-header-sub); }
+.chat-head .back, .chat-head-tools .icon-btn, .chat-menu-btn { color: var(--wa-header-text); }
+.chat-head .back:hover, .chat-head-tools .icon-btn:hover, .chat-menu-btn:hover { background: rgba(255, 255, 255, .14); color: var(--wa-header-text); }
+.chat-head .switch { background: rgba(255, 255, 255, .14); border-color: transparent; color: var(--wa-header-text); }
+.chat-head .order-btn { background: rgba(255, 255, 255, .16); color: var(--wa-header-text); }
+.chat-pane .messages {
+    background-color: var(--wa-wallpaper);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%23000' stroke-opacity='0.04' stroke-width='1.4'%3E%3Ccircle cx='20' cy='24' r='3'/%3E%3Cpath d='M64 18c6 6 6 16 0 22'/%3E%3Ccircle cx='96' cy='70' r='3'/%3E%3Cpath d='M16 82c6-6 18-6 24 0'/%3E%3Ccircle cx='64' cy='100' r='2.4'/%3E%3Cpath d='M100 20c4 4 4 10 0 14'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 120px 120px;
+}
+body.dark .chat-pane .messages {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='0.045' stroke-width='1.4'%3E%3Ccircle cx='20' cy='24' r='3'/%3E%3Cpath d='M64 18c6 6 6 16 0 22'/%3E%3Ccircle cx='96' cy='70' r='3'/%3E%3Cpath d='M16 82c6-6 18-6 24 0'/%3E%3Ccircle cx='64' cy='100' r='2.4'/%3E%3Cpath d='M100 20c4 4 4 10 0 14'/%3E%3C/g%3E%3C/svg%3E");
+}
+.chat-pane .day span { background: rgba(255, 255, 255, .55); color: #3b4a54; }
+body.dark .chat-pane .day span { background: rgba(255, 255, 255, .06); color: var(--wa-meta); }
+.chat-pane .msg.in .bubble { background: var(--wa-in); color: var(--wa-text); box-shadow: 0 1px 1px rgba(0, 0, 0, .1); }
+.chat-pane .msg.out .bubble { background: var(--wa-out); color: var(--wa-text); box-shadow: 0 1px 1px rgba(0, 0, 0, .08); }
+.chat-pane .msg.agent .bubble, .chat-pane .msg.business_suite .bubble { background: var(--wa-out); filter: brightness(.96); box-shadow: 0 1px 1px rgba(0, 0, 0, .08); }
+.chat-pane .msg.out .bubble a, .chat-pane .msg.in .bubble a { color: var(--wa-accent-dark); }
+.chat-pane .meta { color: var(--wa-meta); }
+.chat-pane .ai-chip { background: rgba(0, 168, 132, .16); color: var(--wa-accent-dark); }
+.chat-pane .banner-ad { background: var(--panel); }
+.chat-pane .quick { background: rgba(0, 168, 132, .1); border-color: rgba(0, 168, 132, .25); color: var(--wa-accent-dark); }
+.chat-pane .quick:hover { border-color: var(--wa-accent); }
+.chat-pane .composer { background: var(--panel); border-top: 1px solid var(--border); }
+.chat-pane .composer-box { background: var(--wa-wallpaper); filter: brightness(1.04); border-color: transparent; }
+body.dark .chat-pane .composer-box { filter: brightness(1.6); }
+.chat-pane .composer-box:focus-within { border-color: var(--wa-accent); box-shadow: 0 0 0 3px rgba(0, 168, 132, .18); }
+.chat-pane .composer-box .btn-soft { background: rgba(0, 168, 132, .14); color: var(--wa-accent-dark); }
+.chat-pane .send-btn { background: var(--wa-accent); box-shadow: 0 2px 6px rgba(0, 128, 105, .3); }
+.chat-pane .send-btn:not(:disabled):hover { background: var(--wa-accent-dark); }
+
 /* details */
 .details-pane {
     width: 320px; flex-shrink: 0; border-left: 1px solid var(--border); overflow-y: auto; padding: 22px 20px;
@@ -569,12 +631,14 @@ body.dark .auth-theme-btn .label-light { display: inline; }
         box-shadow: 0 -6px 20px rgba(0, 0, 0, .22); border-top: 1px solid rgba(255, 255, 255, .06);
     }
     .rail .rail-logo, .rail-user { display: none; }
+    /* Theme toggle and logout move into the "More" sheet on mobile, so the
+       bottom bar is just the primary tabs, evenly spaced, nothing stray. */
+    .rail-bottom { display: none; }
     .rail-nav { flex-direction: row; flex: 1; gap: 2px; justify-content: space-around; position: relative; }
-    .rail-nav a, .rail-nav summary, .rail-bottom .rail-btn { flex: 1; max-width: 88px; width: auto; border-radius: 16px; background: none; }
+    .rail-nav a, .rail-nav summary { flex: 1; max-width: 88px; width: auto; border-radius: 16px; background: none; }
     .nav-icon { width: 46px; height: 30px; border-radius: 999px; transition: background .15s, transform .1s; }
     .rail-nav a.active .nav-icon, .rail-nav summary.active .nav-icon { background: rgba(61, 139, 255, .22); }
-    .rail-nav a:active .nav-icon, .rail-nav summary:active .nav-icon, .rail-bottom .rail-btn:active .nav-icon { transform: scale(.88); }
-    .rail-bottom { margin: 0; flex-direction: row; gap: 2px; }
+    .rail-nav a:active .nav-icon, .rail-nav summary:active .nav-icon { transform: scale(.88); }
     .rail-nav a.rail-admin-link { display: none; }
     .rail-more { display: block; }
     .rail-more[open] summary .nav-icon { background: rgba(61, 139, 255, .22); }
@@ -585,6 +649,13 @@ body.dark .auth-theme-btn .label-light { display: inline; }
         background: var(--panel); border-radius: 16px; box-shadow: var(--shadow-lg); padding: 8px;
         min-width: 200px; display: flex; flex-direction: column; gap: 2px;
     }
+    /* .rail-more-sheet's links/buttons are nested inside .rail-nav too, so the
+       bottom-tab-bar rules above (flex:1, max-width:88px, column layout) leak
+       in here and crush the icons — win that tie-break explicitly. */
+    .rail-more .rail-more-sheet a, .rail-more .rail-more-sheet button {
+        flex: none; max-width: none; width: 100%; flex-direction: row; border-radius: 10px;
+    }
+    .rail-more .rail-more-sheet .nav-icon { width: 20px; height: 20px; border-radius: 0; }
     [data-tip]:hover::after { display: none; }
     .inbox-head { padding: 0 12px; }
     /* A dashboard of counters doesn't belong on the "find a chat" screen —
@@ -625,9 +696,14 @@ body.dark .auth-theme-btn .label-light { display: inline; }
     .chat-menu.open .chat-menu-sheet { display: flex; }
     .chat-menu-backdrop { display: none; }
     .chat-menu.open .chat-menu-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(0, 0, 0, .25); }
-    .chat-menu-sheet .switch { width: 100%; justify-content: space-between; margin: 0; padding: 8px 8px 8px 14px; }
+    /* Inside the mobile popover these sit on the normal card surface, not the
+       green header bar, so they need their ordinary (non-header) colors back. */
+    .chat-menu-sheet .switch {
+        width: 100%; justify-content: space-between; margin: 0; padding: 8px 8px 8px 14px;
+        background: var(--panel-2); color: var(--text);
+    }
     .chat-menu-sheet .switch-label { display: inline; }
-    .chat-menu-sheet .order-btn { width: 100%; justify-content: center; }
+    .chat-menu-sheet .order-btn { width: 100%; justify-content: center; background: var(--purple-soft); color: var(--purple); }
     .chat-head-tools { flex-direction: column; gap: 2px; }
     .chat-head-tools .icon-btn {
         width: 100%; height: auto; flex-direction: row; justify-content: flex-start; gap: 10px;

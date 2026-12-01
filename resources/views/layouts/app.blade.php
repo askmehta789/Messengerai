@@ -22,6 +22,17 @@
 <body class="@yield('body-class') @auth has-rail @endauth">
 <script>(function(){try{if(localStorage.getItem('inbox_dark')==='1')document.body.classList.add('dark');}catch(e){}})();</script>
 @auth
+<div class="install-banner" id="install-banner" hidden>
+    <img src="{{ asset('images/logo-mark.png') }}" alt="">
+    <div class="install-banner-text">
+        <strong>Install {{ config('app.name') }}</strong>
+        <span>Add it to your home screen — opens full-screen, like a real app.</span>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="install-banner-btn">Install</button>
+    <button type="button" class="icon-btn" id="install-banner-close" aria-label="Dismiss">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+</div>
 <aside class="rail">
     <a class="rail-logo" href="{{ route('inbox') }}" title="{{ config('app.name') }}">
         <img src="{{ asset('images/logo-mark.png') }}" alt="{{ config('app.name') }}">
@@ -56,6 +67,7 @@
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
             <span>Train AI</span>
         </a>
+        @endif
         <details class="rail-more">
             <summary data-tip="More" @class(['active' => request()->routeIs(['pages.*', 'team.*', 'settings', 'training'])])>
                 <span class="nav-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
@@ -63,6 +75,7 @@
             </summary>
             <div class="rail-more-backdrop"></div>
             <div class="rail-more-sheet">
+                @if (auth()->user()->isAdmin())
                 <a href="{{ route('pages.index') }}" @class(['active' => request()->routeIs('pages.*')])>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
                     <span>Pages</span>
@@ -79,9 +92,28 @@
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
                     <span>Train AI</span>
                 </a>
+                <div class="rail-more-sep"></div>
+                @endif
+                <button type="button" id="install-app-btn" hidden>
+                    <span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></span>
+                    <span>Install app</span>
+                </button>
+                <button type="button" class="theme-toggle" onclick="toggleTheme()">
+                    <span class="nav-icon">
+                        <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+                        <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                    </span>
+                    <span class="label-dark">Dark mode</span><span class="label-light">Light mode</span>
+                </button>
+                <form method="post" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit">
+                        <span class="nav-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></span>
+                        <span>Log out</span>
+                    </button>
+                </form>
             </div>
         </details>
-        @endif
     </nav>
     <div class="rail-bottom">
         <button type="button" class="rail-btn theme-toggle" onclick="toggleTheme()" data-tip="Toggle dark mode" aria-label="Toggle dark mode">
@@ -126,6 +158,57 @@ if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {}));
 }
 </script>
+@auth
+<script>
+(function () {
+    var deferredPrompt = null;
+    var banner = document.getElementById('install-banner');
+    var menuBtn = document.getElementById('install-app-btn');
+    var isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    var isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !window.MSStream;
+
+    function showInstall() {
+        if (isStandalone) return;
+        if (menuBtn) menuBtn.hidden = false;
+        if (banner) {
+            try { if (localStorage.getItem('install_dismissed') === '1') return; } catch (e) {}
+            banner.hidden = false;
+        }
+    }
+
+    function hideInstall() {
+        if (banner) banner.hidden = true;
+        if (menuBtn) menuBtn.hidden = true;
+    }
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        showInstall();
+    });
+    window.addEventListener('appinstalled', hideInstall);
+    if (isIOS && !isStandalone) showInstall();
+
+    function runInstall() {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.finally(function () { deferredPrompt = null; hideInstall(); });
+        } else if (isIOS) {
+            alert('To install: tap the Share icon in Safari, then "Add to Home Screen".');
+        }
+    }
+
+    menuBtn && menuBtn.addEventListener('click', runInstall);
+    var bannerBtn = document.getElementById('install-banner-btn');
+    bannerBtn && bannerBtn.addEventListener('click', runInstall);
+    var bannerClose = document.getElementById('install-banner-close');
+    bannerClose && bannerClose.addEventListener('click', function () {
+        banner.hidden = true;
+        try { localStorage.setItem('install_dismissed', '1'); } catch (e) {}
+    });
+})();
+</script>
+@endauth
 @stack('scripts')
 </body>
 </html>
