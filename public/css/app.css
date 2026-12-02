@@ -769,6 +769,10 @@ body.dark .auth-theme-btn .label-light { display: inline; }
 .page-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .page-team { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 12px; font-size: 13px; }
 .page-chip { display: inline-block; font-size: 11.5px; font-weight: 500; padding: 2px 8px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); }
+/* A consistent colour per page name (same hue-hash as the avatar initials), so orders from
+   different pages are easy to tell apart at a glance in a mixed "All pages" list. */
+.page-chip-hl { background: hsl(var(--h, 210) 70% 94%); color: hsl(var(--h, 210) 55% 32%); border-color: transparent; font-weight: 700; }
+body.dark .page-chip-hl { background: hsl(var(--h, 210) 35% 20%); color: hsl(var(--h, 210) 75% 78%); }
 
 /* ================= products ================= */
 .container-wide { max-width: 1240px; }

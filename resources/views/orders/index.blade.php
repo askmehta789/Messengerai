@@ -181,7 +181,9 @@
                             <div class="muted small">{{ $order->created_at->format('j M, H:i') }}</div>
                             <div class="small">
                                 @if ($order->source === 'ai')<span class="tag tag-ad">✨ AI</span>@endif
-                                <span class="page-chip">{{ $order->page?->name }}</span>
+                                @if ($order->page)
+                                    <span class="page-chip page-chip-hl" style="--h:{{ crc32($order->page->name) % 360 }}">{{ $order->page->name }}</span>
+                                @endif
                             </div>
                         </td>
                         <td>
