@@ -59,6 +59,10 @@
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Team</span>
         </a>
+        <a href="{{ route('groups.index') }}" @class(['rail-admin-link', 'active' => request()->routeIs('groups.*')]) data-tip="Sales groups">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/><path d="M14.5 14.7c3.4.4 6.5 2.4 6.5 5.3"/></svg>
+            <span>Groups</span>
+        </a>
         <a href="{{ route('settings') }}" @class(['rail-admin-link', 'active' => request()->routeIs('settings')]) data-tip="AI settings">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
             <span>AI</span>
@@ -69,7 +73,7 @@
         </a>
         @endif
         <details class="rail-more">
-            <summary data-tip="More" @class(['active' => request()->routeIs(['pages.*', 'team.*', 'settings', 'training'])])>
+            <summary data-tip="More" @class(['active' => request()->routeIs(['pages.*', 'team.*', 'groups.*', 'settings', 'training'])])>
                 <span class="nav-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></span>
                 <span>More</span>
             </summary>
@@ -83,6 +87,10 @@
                 <a href="{{ route('team.index') }}" @class(['active' => request()->routeIs('team.*')])>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     <span>Team &amp; access</span>
+                </a>
+                <a href="{{ route('groups.index') }}" @class(['active' => request()->routeIs('groups.*')])>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/><path d="M14.5 14.7c3.4.4 6.5 2.4 6.5 5.3"/></svg>
+                    <span>Sales groups</span>
                 </a>
                 <a href="{{ route('settings') }}" @class(['active' => request()->routeIs('settings')])>
                     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>

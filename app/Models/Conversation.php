@@ -82,6 +82,9 @@ class Conversation extends Model
         if (! $this->ai_enabled || ! $this->page->ai_enabled || Setting::get('ai_master_enabled') !== '1' || ! Setting::aiScheduleAllowsNow()) {
             return false;
         }
+        if ($this->page->group && ! $this->page->group->ai_enabled) {
+            return false;
+        }
 
         return $this->ai_paused_until === null || $this->ai_paused_until->isPast();
     }

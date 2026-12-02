@@ -83,6 +83,15 @@
                     @endforelse
                     <a href="{{ route('team.index') }}" class="small">Manage</a>
                 </p>
+                <p class="page-team">
+                    <span class="muted">🏷️ Group:</span>
+                    @if ($page->group)
+                        <span class="page-chip">{{ $page->group->name }}</span>
+                    @else
+                        <span class="muted">none</span>
+                    @endif
+                    <a href="{{ route('groups.index') }}" class="small">Manage</a>
+                </p>
 
                 <form method="post" action="{{ route('pages.update', $page) }}">
                     @csrf @method('patch')

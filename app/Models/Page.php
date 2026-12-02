@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Page extends Model
 {
     protected $fillable = [
-        'page_id', 'name', 'access_token', 'picture_url', 'ai_enabled',
+        'page_id', 'name', 'access_token', 'picture_url', 'ai_enabled', 'group_id',
         'ai_instructions', 'subscribed', 'last_error',
     ];
 
@@ -38,6 +39,11 @@ class Page extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class);
+    }
+
+    public function group(): BelongsTo
+    {
+        return $this->belongsTo(Group::class);
     }
 
     public function products(): HasMany

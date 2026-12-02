@@ -13,7 +13,7 @@ class PageController extends Controller
     public function index()
     {
         return view('pages', [
-            'pages' => Page::withCount('conversations')->with('users:id,name')->orderBy('name')->get(),
+            'pages' => Page::withCount('conversations')->with(['users:id,name', 'group:id,name'])->orderBy('name')->get(),
             'metaReady' => config('services.meta.app_id') && config('services.meta.app_secret'),
             'webhookUrl' => route('webhook.receive'),
             'callbackUrl' => route('pages.callback'),

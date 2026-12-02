@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\GroupController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PageController;
@@ -96,5 +97,12 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/team/{user}/edit', [TeamController::class, 'edit'])->name('team.edit');
         Route::put('/team/{user}', [TeamController::class, 'update'])->name('team.update');
         Route::delete('/team/{user}', [TeamController::class, 'destroy'])->name('team.destroy');
+
+        Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');
+        Route::post('/groups', [GroupController::class, 'store'])->name('groups.store');
+        Route::get('/groups/{group}/edit', [GroupController::class, 'edit'])->name('groups.edit');
+        Route::put('/groups/{group}', [GroupController::class, 'update'])->name('groups.update');
+        Route::patch('/groups/{group}/ai', [GroupController::class, 'toggleAi'])->name('groups.ai');
+        Route::delete('/groups/{group}', [GroupController::class, 'destroy'])->name('groups.destroy');
     });
 });

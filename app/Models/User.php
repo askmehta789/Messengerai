@@ -48,23 +48,32 @@ class User extends Authenticatable
         return $this->belongsToMany(Page::class);
     }
 
+    public function groups(): BelongsToMany
+    {
+        return $this->belongsToMany(Group::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
     }
 
-    /** Ids of the pages this user may see, or null for "all pages" (admins). */
+    /** Ids of the pages this user may see, or null for "all pages" (admins). Direct access plus any group's pages. */
     public function pageIds(): ?array
     {
         if ($this->isAdmin()) {
             return null;
         }
 
-        return $this->pages()->pluck('pages.id')->all();
+        $direct = $this->pages()->pluck('pages.id');
+        $groupIds = $this->groups()->pluck('groups.id');
+        $viaGroups = $groupIds->isEmpty() ? collect() : Page::whereIn('group_id', $groupIds)->pluck('id');
+
+        return $direct->merge($viaGroups)->unique()->values()->all();
     }
 
     public function canAccessPage(int $pageId): bool
     {
-        return $this->isAdmin() || $this->pages()->where('pages.id', $pageId)->exists();
+        return $this->isAdmin() || in_array($pageId, $this->pageIds() ?? [], true);
     }
 }
