@@ -61,28 +61,28 @@
     {{-- Headline numbers for the selected range. --}}
     <div class="kpis">
         <div class="kpi">
-            <span class="kpi-label">Orders</span>
-            <span class="kpi-num">{{ number_format($stats['orders']) }}</span>
+            <span class="kpi-top"><span class="kpi-label">Orders</span><span class="kpi-icon c-blue">🧾</span></span>
+            <span class="kpi-num c-blue">{{ number_format($stats['orders']) }}</span>
             <span class="kpi-sub">{{ $ranges[$range] ?? 'Selected range' }}</span>
         </div>
         <div class="kpi">
-            <span class="kpi-label">Sales</span>
-            <span class="kpi-num">{{ Order::money($stats['sales']) }}</span>
+            <span class="kpi-top"><span class="kpi-label">Sales</span><span class="kpi-icon c-green">💰</span></span>
+            <span class="kpi-num c-green">{{ Order::money($stats['sales']) }}</span>
             <span class="kpi-sub">excl. cancelled &amp; returned</span>
         </div>
         <div class="kpi">
-            <span class="kpi-label">Average order</span>
-            <span class="kpi-num">{{ Order::money(round($stats['average'])) }}</span>
+            <span class="kpi-top"><span class="kpi-label">Average order</span><span class="kpi-icon c-indigo">📊</span></span>
+            <span class="kpi-num c-indigo">{{ Order::money(round($stats['average'])) }}</span>
             <span class="kpi-sub">per order</span>
         </div>
         <a class="kpi kpi-link" href="{{ $tab('pending') }}">
-            <span class="kpi-label"><span class="status-dot s-pending"></span> To confirm</span>
-            <span class="kpi-num">{{ number_format($stats['pending']) }}</span>
+            <span class="kpi-top"><span class="kpi-label">To confirm</span><span class="kpi-icon c-orange">⏳</span></span>
+            <span class="kpi-num c-orange">{{ number_format($stats['pending']) }}</span>
             <span class="kpi-sub">pending orders →</span>
         </a>
         <div class="kpi">
-            <span class="kpi-label"><span class="status-dot s-delivered"></span> Delivered</span>
-            <span class="kpi-num">{{ number_format($stats['delivered']) }}</span>
+            <span class="kpi-top"><span class="kpi-label">Delivered</span><span class="kpi-icon c-green">✅</span></span>
+            <span class="kpi-num c-green">{{ number_format($stats['delivered']) }}</span>
             <span class="kpi-sub">{{ $stats['ai'] }} orders taken by AI</span>
         </div>
     </div>
@@ -183,6 +183,12 @@
                                 @if ($order->source === 'ai')<span class="tag tag-ad">✨ AI</span>@endif
                                 @if ($order->page)
                                     <span class="page-chip page-chip-hl" style="--h:{{ crc32($order->page->name) % 360 }}">{{ $order->page->name }}</span>
+                                @endif
+                                @if ($order->user)
+                                    <span class="order-agent" style="--h:{{ crc32($order->user->name) % 360 }}">
+                                        <span class="avatar avatar-letter order-agent-avatar">{{ mb_strtoupper(mb_substr($order->user->name, 0, 1)) }}</span>
+                                        {{ $order->user->name }}
+                                    </span>
                                 @endif
                             </div>
                         </td>

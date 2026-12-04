@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\OrderController;
@@ -37,8 +38,11 @@ Route::middleware('guest')->group(function () {
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+    // Dashboard: the landing page, an overview across inbox activity and orders.
+    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+
     // Inbox: everyone, limited to the pages they can access.
-    Route::get('/', [InboxController::class, 'index'])->name('inbox');
+    Route::get('/inbox', [InboxController::class, 'index'])->name('inbox');
     Route::get('/inbox/conversations', [InboxController::class, 'conversations']);
     Route::middleware('can:access-conversation,conversation')
         ->prefix('/inbox/conversations/{conversation}')

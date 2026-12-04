@@ -47,7 +47,7 @@ class AuthController extends Controller
         $request->user()->forceFill(['last_login_at' => now()])->save();
         $request->session()->regenerate();
 
-        return redirect()->intended(route('inbox'));
+        return redirect()->intended(route('dashboard'));
     }
 
     public function logout(Request $request)

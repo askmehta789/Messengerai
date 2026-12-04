@@ -51,10 +51,10 @@ class GroupController extends Controller
         return redirect()->route('groups.index')->with('status', "Saved {$group->name}.");
     }
 
-    /** Quick on/off switch from the groups list. */
+    /** Quick on/off switch from the groups list. A real checkbox: absent means off. */
     public function toggleAi(Request $request, Group $group)
     {
-        $data = $request->validate(['ai_enabled' => ['required', 'boolean']]);
+        $data = ['ai_enabled' => $request->boolean('ai_enabled')];
         $group->update($data);
 
         return back()->with('status', 'Turned AI '.($data['ai_enabled'] ? 'on' : 'off')." for {$group->name}.");

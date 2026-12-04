@@ -2,7 +2,7 @@
 @section('title', 'Groups')
 
 @section('content')
-<main class="container">
+<main class="container container-wide">
     <div class="page-head">
         <div>
             <h1>Sales groups</h1>
@@ -18,9 +18,9 @@
             <p class="muted">Create one below to assign pages to a team and control their AI together.</p>
         </div>
     @else
-        <div class="pages-grid">
+        <div class="groups-grid">
         @foreach ($groups as $group)
-            <div class="card page-card">
+            <div class="card page-card group-card" style="--h:{{ crc32($group->name) % 360 }}">
                 <div class="page-card-head">
                     <span class="avatar avatar-letter" style="--h:{{ crc32($group->name) % 360 }}">{{ mb_strtoupper(mb_substr($group->name, 0, 1)) }}</span>
                     <div class="grow">
@@ -29,27 +29,35 @@
                     </div>
                     <form method="post" action="{{ route('groups.ai', $group) }}">
                         @csrf @method('patch')
-                        <input type="hidden" name="ai_enabled" value="{{ $group->ai_enabled ? 0 : 1 }}">
-                        <button class="btn btn-sm {{ $group->ai_enabled ? 'btn-ok' : 'btn-ghost' }}" title="Turn AI {{ $group->ai_enabled ? 'off' : 'on' }} for this group">✨ AI {{ $group->ai_enabled ? 'on' : 'off' }}</button>
+                        <label class="switch" title="Turn AI {{ $group->ai_enabled ? 'off' : 'on' }} for this group">
+                            <input type="checkbox" name="ai_enabled" value="1" onchange="this.form.submit()" @checked($group->ai_enabled)>
+                            <span class="switch-label">✨ AI {{ $group->ai_enabled ? 'on' : 'off' }}</span>
+                        </label>
                     </form>
                 </div>
 
-                <p class="page-team">
-                    <span class="muted">📄 Pages:</span>
-                    @forelse ($group->pages as $page)
-                        <span class="page-chip">{{ $page->name }}</span>
-                    @empty
-                        <span class="muted">none yet</span>
-                    @endforelse
-                </p>
-                <p class="page-team">
-                    <span class="muted">🎧 Team:</span>
-                    @forelse ($group->users as $member)
-                        <span class="page-chip">{{ $member->name }}</span>
-                    @empty
-                        <span class="muted">no one yet</span>
-                    @endforelse
-                </p>
+                <div class="group-roster">
+                    <div class="group-roster-col">
+                        <h4>Pages</h4>
+                        <div class="page-chips">
+                            @forelse ($group->pages as $page)
+                                <span class="page-chip">{{ $page->name }}</span>
+                            @empty
+                                <span class="muted small">none yet</span>
+                            @endforelse
+                        </div>
+                    </div>
+                    <div class="group-roster-col">
+                        <h4>Team</h4>
+                        <div class="page-chips">
+                            @forelse ($group->users as $member)
+                                <span class="page-chip">{{ $member->name }}</span>
+                            @empty
+                                <span class="muted small">no one yet</span>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
 
                 <form method="post" action="{{ route('groups.destroy', $group) }}" style="margin-top:auto" onsubmit="return confirm('Remove {{ $group->name }}? Its pages and members are unassigned, not deleted.')">
                     @csrf @method('delete')

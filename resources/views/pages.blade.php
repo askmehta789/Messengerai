@@ -2,7 +2,7 @@
 @section('title', 'Pages')
 
 @section('content')
-<main class="container">
+<main class="container container-wide">
     <div class="page-head">
         <div>
             <h1>Facebook pages</h1>
@@ -65,8 +65,11 @@
                     </div>
                     <form method="post" action="{{ route('pages.update', $page) }}">
                         @csrf @method('patch')
-                        <input type="hidden" name="ai_enabled" value="{{ $page->ai_enabled ? 0 : 1 }}">
-                        <button class="btn btn-sm {{ $page->ai_enabled ? 'btn-ok' : 'btn-ghost' }}" title="Turn AI auto-reply {{ $page->ai_enabled ? 'off' : 'on' }} for this page">✨ AI {{ $page->ai_enabled ? 'on' : 'off' }}</button>
+                        <input type="hidden" name="ai_toggle" value="1">
+                        <label class="switch" title="Turn AI auto-reply {{ $page->ai_enabled ? 'off' : 'on' }} for this page">
+                            <input type="checkbox" name="ai_enabled" value="1" onchange="this.form.submit()" @checked($page->ai_enabled)>
+                            <span class="switch-label">✨ AI {{ $page->ai_enabled ? 'on' : 'off' }}</span>
+                        </label>
                     </form>
                 </div>
 
@@ -74,41 +77,32 @@
                     <p class="error">{{ $page->last_error }}</p>
                 @endif
 
-                <p class="page-team">
-                    <span class="muted">👥 Agents:</span>
-                    @forelse ($page->users as $member)
-                        <span class="page-chip">{{ $member->name }}</span>
-                    @empty
-                        <span class="muted">admins only</span>
-                    @endforelse
-                    <a href="{{ route('team.index') }}" class="small">Manage</a>
-                </p>
-                <p class="page-team">
-                    <span class="muted">🏷️ Group:</span>
-                    @if ($page->group)
-                        <span class="page-chip">{{ $page->group->name }}</span>
-                    @else
-                        <span class="muted">none</span>
-                    @endif
-                    <a href="{{ route('groups.index') }}" class="small">Manage</a>
+                <p class="page-summary">
+                    <span>👥 <strong>{{ $page->users->isEmpty() ? 'Admins only' : $page->users->pluck('name')->join(', ') }}</strong> <a href="{{ route('team.index') }}" class="small">manage</a></span>
+                    <span>🏷️ <strong>{{ $page->group->name ?? 'No group' }}</strong> <a href="{{ route('groups.index') }}" class="small">manage</a></span>
                 </p>
 
-                <form method="post" action="{{ route('pages.update', $page) }}">
-                    @csrf @method('patch')
-                    <label>What the AI should know about this page
-                        <textarea name="ai_instructions" rows="7" placeholder="Example:
+                <details class="page-advanced">
+                    <summary>⚙️ AI knowledge &amp; connection <span class="chev">▾</span></summary>
+                    <div class="advanced-body">
+                        <form method="post" action="{{ route('pages.update', $page) }}">
+                            @csrf @method('patch')
+                            <label>What the AI should know about this page
+                                <textarea name="ai_instructions" rows="7" placeholder="Example:
 Product: Dashain special combo - Rs. 2,499 (was Rs. 3,200)
 Delivery: inside Kathmandu valley free, outside Rs. 150, 2-4 days
 Payment: cash on delivery, eSewa, Khalti
 To order, ask for name, phone number and full address.">{{ $page->ai_instructions }}</textarea>
-                    </label>
-                    <div class="row">
-                        <button class="btn btn-primary btn-sm">Save</button>
-                        <span class="grow"></span>
-                        <button class="btn btn-ghost btn-sm" form="resub-{{ $page->id }}">↻ Re-subscribe</button>
-                        <button class="btn btn-danger btn-sm" form="del-{{ $page->id }}">Disconnect</button>
+                            </label>
+                            <div class="row">
+                                <button class="btn btn-primary btn-sm">Save</button>
+                                <span class="grow"></span>
+                                <button class="btn btn-ghost btn-sm" form="resub-{{ $page->id }}">↻ Re-subscribe</button>
+                                <button class="btn btn-danger btn-sm" form="del-{{ $page->id }}">Disconnect</button>
+                            </div>
+                        </form>
                     </div>
-                </form>
+                </details>
                 <form id="resub-{{ $page->id }}" method="post" action="{{ route('pages.resubscribe', $page) }}" hidden>@csrf</form>
                 <form id="del-{{ $page->id }}" method="post" action="{{ route('pages.destroy', $page) }}" hidden
                       onsubmit="return confirm('Disconnect {{ addslashes($page->name) }}? Its conversations will be deleted from this inbox.')">@csrf @method('delete')</form>

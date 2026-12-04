@@ -2,7 +2,7 @@
 @section('title', 'Team')
 
 @section('content')
-<main class="container">
+<main class="container container-wide">
     <div class="page-head">
         <div>
             <h1>Team &amp; access</h1>

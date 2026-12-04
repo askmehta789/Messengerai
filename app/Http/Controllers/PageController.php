@@ -80,9 +80,13 @@ class PageController extends Controller
     public function update(Request $request, Page $page)
     {
         $data = $request->validate([
-            'ai_enabled' => ['sometimes', 'boolean'],
             'ai_instructions' => ['sometimes', 'nullable', 'string', 'max:30000'],
         ]);
+        // The AI switch is a real checkbox now: present only when that form submits,
+        // and absent (not "0") when switched off, so it needs its own explicit check.
+        if ($request->has('ai_toggle')) {
+            $data['ai_enabled'] = $request->boolean('ai_enabled');
+        }
         $page->update($data);
 
         return back()->with('status', "Saved settings for {$page->name}.");

@@ -34,10 +34,14 @@
     </button>
 </div>
 <aside class="rail">
-    <a class="rail-logo" href="{{ route('inbox') }}" title="{{ config('app.name') }}">
+    <a class="rail-logo" href="{{ route('dashboard') }}" title="{{ config('app.name') }}">
         <img src="{{ asset('images/logo-mark.png') }}" alt="{{ config('app.name') }}">
     </a>
     <nav class="rail-nav">
+        <a href="{{ route('dashboard') }}" @class(['active' => request()->routeIs('dashboard')]) data-tip="Dashboard">
+            <span class="nav-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg></span>
+            <span>Dashboard</span>
+        </a>
         <a href="{{ route('inbox') }}" @class(['active' => request()->routeIs('inbox')]) data-tip="Inbox">
             <span class="nav-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
             <span>Inbox</span>
