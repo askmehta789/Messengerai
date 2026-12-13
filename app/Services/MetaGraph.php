@@ -3,11 +3,15 @@
 namespace App\Services;
 
 use App\Models\Page;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/** Thin wrapper around the Facebook Graph API / Messenger Platform. */
+/**
+ * Thin wrapper around the Facebook Graph API: Messenger Platform, plus Instagram
+ * Messaging for Instagram professional accounts linked to the connected Pages.
+ */
 class MetaGraph
 {
     /** Permissions requested when connecting pages. */
@@ -17,7 +21,19 @@ class MetaGraph
         'pages_manage_metadata',
         'pages_read_engagement',
         'business_management',
+        'instagram_basic',
+        'instagram_manage_messages',
     ];
+
+    /** Fields to subscribe to under the "Instagram" webhook object in the Meta app dashboard. */
+    public const INSTAGRAM_WEBHOOK_FIELDS = [
+        'messages',
+        'messaging_postbacks',
+        'messaging_referral',
+    ];
+
+    /** Instagram rejects text messages longer than 1000 bytes (UTF-8). */
+    public const MAX_TEXT_INSTAGRAM_BYTES = 1000;
 
     /** Webhook fields each connected page is subscribed to. */
     public const WEBHOOK_FIELDS = [
@@ -71,12 +87,12 @@ class MetaGraph
         ])['access_token'];
     }
 
-    /** @return list<array{id: string, name: string, access_token: string, picture: ?string}> */
+    /** @return list<array{id: string, name: string, access_token: string, picture: ?string, instagram: ?array{id: string, username: ?string, picture: ?string}}> */
     public function managedPages(string $userToken): array
     {
         $pages = [];
         $params = [
-            'fields' => 'id,name,access_token,picture{url}',
+            'fields' => 'id,name,access_token,picture{url},instagram_business_account{id,username,profile_picture_url}',
             'limit' => 100,
             'access_token' => $userToken,
         ];
@@ -93,6 +109,7 @@ class MetaGraph
                     'name' => $p['name'],
                     'access_token' => $p['access_token'],
                     'picture' => $p['picture']['data']['url'] ?? null,
+                    'instagram' => self::instagramFrom($p),
                 ];
             }
             $after = $res['paging']['cursors']['after'] ?? null;
@@ -119,12 +136,76 @@ class MetaGraph
         ]);
     }
 
+    /**
+     * The app-level webhook subscriptions (objects, fields, callback URL) set in the Meta dashboard.
+     *
+     * @return list<array{object: string, callback_url: ?string, active: bool, fields: list<string>}>
+     */
+    public function appSubscriptions(): array
+    {
+        $appId = (string) config('services.meta.app_id');
+        $res = $this->call('get', "{$appId}/subscriptions", [
+            'access_token' => $appId.'|'.config('services.meta.app_secret'),
+        ]);
+
+        return array_map(fn (array $s) => [
+            'object' => (string) ($s['object'] ?? ''),
+            'callback_url' => $s['callback_url'] ?? null,
+            'active' => (bool) ($s['active'] ?? false),
+            'fields' => array_values(array_map(fn ($f) => is_array($f) ? (string) ($f['name'] ?? '') : (string) $f, $s['fields'] ?? [])),
+        ], $res['data'] ?? []);
+    }
+
+    /**
+     * Apps subscribed to a Page's webhooks, with their fields.
+     *
+     * @return list<array{id: string, name: ?string, fields: list<string>}>
+     */
+    public function pageSubscriptions(Page $page): array
+    {
+        $res = $this->call('get', "{$page->page_id}/subscribed_apps", ['access_token' => $page->access_token]);
+
+        return array_map(fn (array $a) => [
+            'id' => (string) ($a['id'] ?? ''),
+            'name' => $a['name'] ?? null,
+            'fields' => array_values($a['subscribed_fields'] ?? []),
+        ], $res['data'] ?? []);
+    }
+
+    /**
+     * The Instagram professional account linked to a Page, or null when none is linked.
+     *
+     * @return array{id: string, username: ?string, picture: ?string}|null
+     */
+    public function instagramAccount(Page $page): ?array
+    {
+        return self::instagramFrom($this->call('get', $page->page_id, [
+            'fields' => 'instagram_business_account{id,username,profile_picture_url}',
+            'access_token' => $page->access_token,
+        ]));
+    }
+
+    /** @return array{id: string, username: ?string, picture: ?string}|null */
+    private static function instagramFrom(array $page): ?array
+    {
+        $ig = $page['instagram_business_account'] ?? null;
+        if (empty($ig['id'])) {
+            return null;
+        }
+
+        return [
+            'id' => (string) $ig['id'],
+            'username' => $ig['username'] ?? null,
+            'picture' => $ig['profile_picture_url'] ?? null,
+        ];
+    }
+
     /** @return array{name: ?string, pic: ?string} */
-    public function customerProfile(Page $page, string $psid): array
+    public function customerProfile(Page $page, string $psid, string $channel = 'messenger'): array
     {
         try {
             $res = $this->call('get', $psid, [
-                'fields' => 'first_name,last_name,name,profile_pic',
+                'fields' => $channel === 'instagram' ? 'name,username,profile_pic' : 'first_name,last_name,name,profile_pic',
                 'access_token' => $page->access_token,
             ]);
         } catch (RuntimeException) {
@@ -132,24 +213,28 @@ class MetaGraph
         }
 
         $name = $res['name'] ?? trim(($res['first_name'] ?? '').' '.($res['last_name'] ?? ''));
+        if ($name === '' && ! empty($res['username'])) {
+            $name = '@'.$res['username'];
+        }
 
         return ['name' => $name ?: null, 'pic' => $res['profile_pic'] ?? null];
     }
 
     /**
      * Send a text reply. Long texts are split into several messages.
+     * Messenger and Instagram use the same endpoint with the Page token.
      *
      * @return list<string> message ids
      */
-    public function sendText(Page $page, string $psid, string $text): array
+    public function sendText(Page $page, string $psid, string $text, string $channel = 'messenger'): array
     {
+        $parts = $channel === 'instagram'
+            ? self::chunk($text, self::MAX_TEXT, self::MAX_TEXT_INSTAGRAM_BYTES)
+            : self::chunk($text);
+
         $ids = [];
-        foreach (self::chunk($text) as $part) {
-            $res = $this->call('post', 'me/messages', [
-                'recipient' => ['id' => $psid],
-                'messaging_type' => 'RESPONSE',
-                'message' => ['text' => $part],
-            ], $page->access_token);
+        foreach ($parts as $part) {
+            $res = $this->call('post', 'me/messages', $this->envelope($psid, ['text' => $part], $channel), $page->access_token);
             $ids[] = $res['message_id'] ?? null;
         }
 
@@ -161,18 +246,30 @@ class MetaGraph
      *
      * @return string|null message id
      */
-    public function sendAttachment(Page $page, string $psid, string $type, string $url): ?string
+    public function sendAttachment(Page $page, string $psid, string $type, string $url, string $channel = 'messenger'): ?string
     {
-        $res = $this->call('post', 'me/messages', [
-            'recipient' => ['id' => $psid],
-            'messaging_type' => 'RESPONSE',
-            'message' => ['attachment' => [
-                'type' => in_array($type, ['image', 'video', 'audio'], true) ? $type : 'file',
-                'payload' => ['url' => $url, 'is_reusable' => true],
-            ]],
-        ], $page->access_token);
+        $allowed = $channel === 'instagram' ? ['image', 'video', 'audio'] : ['image', 'video', 'audio', 'file'];
+        $payload = ['url' => $url];
+        if ($channel !== 'instagram') {
+            $payload['is_reusable'] = true; // Messenger only
+        }
+
+        $res = $this->call('post', 'me/messages', $this->envelope($psid, ['attachment' => [
+            'type' => in_array($type, $allowed, true) ? $type : 'image',
+            'payload' => $payload,
+        ]], $channel), $page->access_token);
 
         return $res['message_id'] ?? null;
+    }
+
+    private function envelope(string $psid, array $message, string $channel): array
+    {
+        $body = ['recipient' => ['id' => $psid], 'message' => $message];
+        if ($channel !== 'instagram') {
+            $body['messaging_type'] = 'RESPONSE';
+        }
+
+        return $body;
     }
 
     /** Show "typing..." to the customer. Failures are ignored. */
@@ -188,20 +285,31 @@ class MetaGraph
         }
     }
 
-    /** @return list<string> */
-    public static function chunk(string $text): array
+    /**
+     * Split text into messages of at most $maxChars characters and, when given,
+     * $maxBytes UTF-8 bytes (Devanagari letters take 3 bytes each). Splits at a
+     * line break or space when one is close to the limit.
+     *
+     * @return list<string>
+     */
+    public static function chunk(string $text, int $maxChars = self::MAX_TEXT, ?int $maxBytes = null): array
     {
         $text = trim($text);
-        if (mb_strlen($text) <= self::MAX_TEXT) {
+        $fits = fn (string $s) => mb_strlen($s) <= $maxChars && ($maxBytes === null || strlen($s) <= $maxBytes);
+        if ($fits($text)) {
             return [$text];
         }
 
         $parts = [];
-        while (mb_strlen($text) > self::MAX_TEXT) {
-            $slice = mb_substr($text, 0, self::MAX_TEXT);
+        while (! $fits($text)) {
+            $limit = $maxChars;
+            while (! $fits(mb_substr($text, 0, $limit))) {
+                $limit--;
+            }
+            $slice = mb_substr($text, 0, $limit);
             $cut = max(mb_strrpos($slice, "\n") ?: 0, mb_strrpos($slice, ' ') ?: 0);
-            if ($cut < self::MAX_TEXT / 2) {
-                $cut = self::MAX_TEXT;
+            if ($cut < $limit / 2) {
+                $cut = $limit;
             }
             $parts[] = trim(mb_substr($text, 0, $cut));
             $text = trim(mb_substr($text, $cut));
@@ -231,11 +339,16 @@ class MetaGraph
             $req = $req->withQueryParameters(['access_token' => $token]);
         }
 
-        $res = match ($method) {
-            'get' => $req->get($path, $data),
-            'delete' => $req->delete($path.'?'.http_build_query($data)),
-            default => $token ? $req->asJson()->post($path, $data) : $req->asForm()->post($path, $data),
-        };
+        try {
+            $res = match ($method) {
+                'get' => $req->get($path, $data),
+                'delete' => $req->delete($path.'?'.http_build_query($data)),
+                default => $token ? $req->asJson()->post($path, $data) : $req->asForm()->post($path, $data),
+            };
+        } catch (ConnectionException $e) {
+            // Network/SSL/timeout: report it like any other Meta error so callers handle it.
+            throw new RuntimeException('Could not reach Meta: '.$e->getMessage(), 0, $e);
+        }
 
         if ($res->failed()) {
             $message = $res->json('error.message') ?? $res->body();

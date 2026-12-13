@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Page;
+use App\Models\WebhookLog;
+use App\Services\Diagnostics;
 use App\Services\MetaGraph;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -18,6 +20,15 @@ class PageController extends Controller
             'webhookUrl' => route('webhook.receive'),
             'callbackUrl' => route('pages.callback'),
             'verifyToken' => config('services.meta.verify_token'),
+        ]);
+    }
+
+    /** Step-by-step check of why messages may not be arriving, plus recent webhook activity. */
+    public function diagnostics(Diagnostics $diagnostics)
+    {
+        return view('diagnostics', [
+            'checks' => collect($diagnostics->run())->groupBy('group'),
+            'logs' => WebhookLog::latest('id')->limit(50)->get(),
         ]);
     }
 
@@ -55,13 +66,19 @@ class PageController extends Controller
         }
 
         $connected = 0;
+        $instagram = 0;
         $errors = [];
         foreach ($managed as $p) {
+            $ig = $p['instagram'] ?? null;
             $page = Page::updateOrCreate(['page_id' => $p['id']], [
                 'name' => $p['name'],
                 'access_token' => $p['access_token'],
                 'picture_url' => $p['picture'],
+                'ig_account_id' => $ig['id'] ?? null,
+                'ig_username' => $ig['username'] ?? null,
+                'ig_picture_url' => $ig['picture'] ?? null,
             ]);
+            $instagram += $ig ? 1 : 0;
             try {
                 $graph->subscribePage($page);
                 $page->update(['subscribed' => true, 'last_error' => null]);
@@ -72,7 +89,7 @@ class PageController extends Controller
             }
         }
 
-        $redirect = redirect()->route('pages.index')->with('status', "Connected {$connected} page(s).");
+        $redirect = redirect()->route('pages.index')->with('status', "Connected {$connected} page(s) and {$instagram} Instagram account(s).");
 
         return $errors ? $redirect->with('error', implode(' | ', $errors)) : $redirect;
     }
@@ -92,18 +109,28 @@ class PageController extends Controller
         return back()->with('status', "Saved settings for {$page->name}.");
     }
 
+    /** Re-subscribe the webhook and re-read which Instagram account is linked to the page. */
     public function resubscribe(Page $page, MetaGraph $graph)
     {
         try {
             $graph->subscribePage($page);
-            $page->update(['subscribed' => true, 'last_error' => null]);
+            $ig = $graph->instagramAccount($page);
+            $page->update([
+                'subscribed' => true,
+                'last_error' => null,
+                'ig_account_id' => $ig['id'] ?? null,
+                'ig_username' => $ig['username'] ?? null,
+                'ig_picture_url' => $ig['picture'] ?? null,
+            ]);
         } catch (RuntimeException $e) {
             $page->update(['subscribed' => false, 'last_error' => $e->getMessage()]);
 
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', "{$page->name} is receiving messages.");
+        return back()->with('status', $page->ig_account_id
+            ? "{$page->name} and Instagram @{$page->ig_username} are receiving messages."
+            : "{$page->name} is receiving messages. No Instagram account is linked to this page.");
     }
 
     public function destroy(Page $page, MetaGraph $graph)

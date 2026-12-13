@@ -46,12 +46,16 @@ class InboxController extends Controller
         $messages = Message::whereIn('conversation_id', Conversation::visibleTo($user)->select('id'))
             ->where('created_at', '>=', $today);
         $out = (clone $messages)->where('direction', 'out')->where('status', 'sent');
+        $unread = (clone $conversations)->where('unread_count', '>', 0)->where('status', '!=', 'done')
+            ->selectRaw('channel, count(*) as n')->groupBy('channel')->pluck('n', 'channel');
 
         return [
             'today_in' => (clone $messages)->where('direction', 'in')->count(),
             'today_ai' => (clone $out)->where('sender_type', 'ai')->count(),
             'today_team' => (clone $out)->whereIn('sender_type', ['agent', 'business_suite'])->count(),
-            'unread' => (clone $conversations)->where('unread_count', '>', 0)->where('status', '!=', 'done')->count(),
+            'unread' => (int) $unread->sum(),
+            'unread_messenger' => (int) ($unread['messenger'] ?? 0),
+            'unread_instagram' => (int) ($unread['instagram'] ?? 0),
             'human' => (clone $conversations)->where('needs_human', true)->count(),
         ];
     }
@@ -65,6 +69,9 @@ class InboxController extends Controller
 
         if ($request->filled('page')) {
             $query->where('page_id', $request->integer('page'));
+        }
+        if (array_key_exists((string) $request->query('channel'), Conversation::CHANNELS)) {
+            $query->where('channel', $request->query('channel'));
         }
         match ($request->query('filter')) {
             'unread' => $query->where('unread_count', '>', 0),

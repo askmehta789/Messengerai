@@ -15,6 +15,7 @@
     const state = {
         filter: '',
         label: '',
+        channel: '',
         page: '',
         q: '',
         conversations: [],
@@ -109,7 +110,7 @@
     // ---------- conversation list ----------
 
     async function loadList() {
-        const params = new URLSearchParams({ filter: state.filter, page: state.page, q: state.q, label: state.label });
+        const params = new URLSearchParams({ filter: state.filter, page: state.page, q: state.q, label: state.label, channel: state.channel });
         const data = await api(`/inbox/conversations?${params}`);
         state.conversations = data.conversations;
         setStats(data.stats);
@@ -130,7 +131,7 @@
                 !c.ai_active ? '<span class="tag tag-muted">AI off</span>' : '',
             ].join('');
             return `<li class="conv ${c.id === state.activeId ? 'active' : ''} ${c.unread_count ? 'unread' : ''}" data-id="${c.id}">
-                <span class="avatar-wrap">${avatar(c.customer_pic, c.customer_name)}<span class="ch-badge ch-messenger"></span></span>
+                <span class="avatar-wrap">${avatar(c.customer_pic, c.customer_name)}<span class="ch-badge ch-${esc(c.channel)}" title="${esc(c.channel_label)}"></span></span>
                 <div class="conv-body">
                     <div class="conv-top"><strong>${esc(c.customer_name)}</strong><time>${timeLabel(c.last_message_at)}</time></div>
                     <div class="conv-text">${prefix}${esc(c.last_message_text || '')}</div>
@@ -164,6 +165,8 @@
 
     $$('.channel[data-channel]').forEach(tab => tab.addEventListener('click', () => {
         $$('.channel[data-channel]').forEach(t => t.classList.toggle('active', t === tab));
+        state.channel = tab.dataset.channel;
+        loadList();
     }));
 
     let searchTimer;
@@ -299,7 +302,9 @@
         state.active = conv;
         const c = state.chat;
         c.name.textContent = conv.customer_name;
-        c.page.textContent = `Messenger · ${conv.page_name}`;
+        c.page.textContent = conv.channel === 'instagram'
+            ? `Instagram · @${conv.ig_username || conv.page_name}`
+            : `Messenger · ${conv.page_name}`;
         c.avatar.innerHTML = avatar(conv.customer_pic, conv.customer_name);
         c.ai.checked = conv.ai_active;
         c.switch.title = conv.ai_paused_until && !conv.ai_active
@@ -646,7 +651,7 @@
             <div class="profile">
                 ${avatar(conv.customer_pic, conv.customer_name, 'xl')}
                 <h3>${esc(conv.customer_name)}</h3>
-                <span class="muted"><span class="ch-icon ch-messenger"></span> Messenger customer</span>
+                <span class="muted"><span class="ch-icon ch-${esc(conv.channel)}"></span> ${esc(conv.channel_label)} customer</span>
             </div>
 
             <div class="d-section">

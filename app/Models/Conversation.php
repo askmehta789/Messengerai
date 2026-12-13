@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Conversation extends Model
 {
     protected $fillable = [
-        'page_id', 'psid', 'customer_name', 'customer_pic', 'last_message_text',
+        'page_id', 'channel', 'psid', 'customer_name', 'customer_pic', 'last_message_text',
         'last_message_from', 'last_message_at', 'last_customer_message_at', 'followup_sent_at',
         'unread_count', 'ai_enabled', 'ai_paused_until', 'needs_human', 'status',
         'ad_id', 'ad_title', 'ad_context', 'labels', 'notes',
@@ -19,8 +19,11 @@ class Conversation extends Model
     /** Labels a team can put on a conversation. */
     public const LABELS = ['Interested', 'Ordered', 'Delivered', 'Follow up', 'VIP', 'Complaint'];
 
+    public const CHANNELS = ['messenger' => 'Messenger', 'instagram' => 'Instagram'];
+
     /** Mirror the column defaults so new, unsaved models behave the same as loaded ones. */
     protected $attributes = [
+        'channel' => 'messenger',
         'unread_count' => 0,
         'ai_enabled' => true,
         'needs_human' => false,
@@ -69,7 +72,12 @@ class Conversation extends Model
         return $ids === null ? $query : $query->whereIn('page_id', $ids);
     }
 
-    /** Messenger only allows free-form replies within 24 hours of the customer's last message. */
+    public function isInstagram(): bool
+    {
+        return $this->channel === 'instagram';
+    }
+
+    /** Messenger and Instagram only allow free-form replies within 24 hours of the customer's last message. */
     public function withinReplyWindow(): bool
     {
         return $this->last_customer_message_at !== null
@@ -117,7 +125,10 @@ class Conversation extends Model
             'id' => $this->id,
             'page_id' => $this->page_id,
             'page_name' => $this->page?->name,
-            'customer_name' => $this->customer_name ?: 'Facebook user',
+            'channel' => $this->channel,
+            'channel_label' => self::CHANNELS[$this->channel] ?? $this->channel,
+            'ig_username' => $this->channel === 'instagram' ? $this->page?->ig_username : null,
+            'customer_name' => $this->customer_name ?: ($this->channel === 'instagram' ? 'Instagram user' : 'Facebook user'),
             'customer_pic' => $this->customer_pic,
             'last_message_text' => $this->last_message_text,
             'last_message_from' => $this->last_message_from,

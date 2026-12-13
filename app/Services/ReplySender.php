@@ -10,7 +10,7 @@ use RuntimeException;
 /** Sends a reply through Messenger and records it in the inbox. */
 class ReplySender
 {
-    private const WINDOW_CLOSED = 'The 24-hour reply window has closed. Messenger only allows replies within 24 hours of the customer\'s last message.';
+    private const WINDOW_CLOSED = 'The 24-hour reply window has closed. Messenger and Instagram only allow replies within 24 hours of the customer\'s last message.';
 
     public function __construct(private MetaGraph $graph) {}
 
@@ -29,7 +29,7 @@ class ReplySender
         ];
 
         return $this->deliver($conversation, $attrs, $text, function () use ($conversation, $text) {
-            return $this->graph->sendText($conversation->page, $conversation->psid, $text)[0] ?? null;
+            return $this->graph->sendText($conversation->page, $conversation->psid, $text, $conversation->channel)[0] ?? null;
         });
     }
 
@@ -45,24 +45,32 @@ class ReplySender
         ];
 
         return $this->deliver($conversation, $attrs, '['.$type.']', function () use ($conversation, $type, $url) {
-            return $this->graph->sendAttachment($conversation->page, $conversation->psid, $type, $url);
+            return $this->graph->sendAttachment($conversation->page, $conversation->psid, $type, $url, $conversation->channel);
         });
     }
 
-    /** @param callable(): ?string $send returns the Messenger message id */
+    /** @param callable(): ?string $send returns the Messenger/Instagram message id */
     private function deliver(Conversation $conversation, array $attrs, string $preview, callable $send): Message
     {
         if (! $conversation->withinReplyWindow()) {
             return $conversation->messages()->create($attrs + ['status' => 'failed', 'error' => self::WINDOW_CLOSED]);
         }
 
+        // Saved before sending: Meta's "echo" of this message can arrive before the send
+        // call returns, and the webhook must recognise it as ours (Instagram echoes carry no app id).
+        $message = $conversation->messages()->create($attrs + ['status' => 'sending']);
+
         try {
             $mid = $send();
         } catch (RuntimeException $e) {
-            return $conversation->messages()->create($attrs + ['status' => 'failed', 'error' => $e->getMessage()]);
+            $message->update(['status' => 'failed', 'error' => $e->getMessage()]);
+
+            return $message;
         }
 
-        $message = $conversation->messages()->create($attrs + ['mid' => $mid, 'status' => 'sent']);
+        // The echo may already have claimed this record and set the mid; never store a mid twice.
+        $taken = $mid && Message::where('mid', $mid)->whereKeyNot($message->id)->exists();
+        $message->refresh()->update(['mid' => $taken ? $message->mid : ($mid ?? $message->mid), 'status' => 'sent']);
 
         $conversation->update([
             'last_message_text' => $preview,

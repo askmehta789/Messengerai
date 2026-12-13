@@ -5,11 +5,13 @@
 @section('content')
 <header class="inbox-head">
     <nav class="channel-tabs">
-        <button class="channel active" data-channel="all">All messages <span class="count" data-stat="unread" hidden></span></button>
+        <button class="channel active" data-channel="">All messages <span class="count" data-stat="unread" hidden></span></button>
         <button class="channel" data-channel="messenger">
-            <span class="ch-icon ch-messenger"></span> Messenger
+            <span class="ch-icon ch-messenger"></span> Messenger <span class="count" data-stat="unread_messenger" hidden></span>
         </button>
-        <span class="channel disabled" title="Coming soon"><span class="ch-icon ch-instagram"></span> Instagram <em>Soon</em></span>
+        <button class="channel" data-channel="instagram">
+            <span class="ch-icon ch-instagram"></span> Instagram <span class="count" data-stat="unread_instagram" hidden></span>
+        </button>
         <span class="channel disabled" title="Coming soon"><span class="ch-icon ch-whatsapp"></span> WhatsApp <em>Soon</em></span>
         <span class="channel disabled" title="Coming soon">Comments <em>Soon</em></span>
     </nav>

@@ -10,7 +10,13 @@ use App\Models\Setting;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
-/** Turns Messenger webhook events into conversations and messages. */
+/**
+ * Turns Messenger and Instagram webhook events into conversations and messages.
+ *
+ * Both arrive at the same callback URL with the same event shape; they differ in
+ * the "object" ("page" or "instagram") and in which id the entry carries (the
+ * Facebook Page id, or the id of the Instagram account linked to the Page).
+ */
 class MessengerWebhook
 {
     /** Conversations that received a new customer message in this request. */
@@ -18,19 +24,38 @@ class MessengerWebhook
 
     public function __construct(private MetaGraph $graph) {}
 
-    public function handle(array $payload): void
+    /**
+     * Process a webhook. Returns a summary for the Diagnostics screen: per entry,
+     * the account id, the connected page it matched (if any) and the event types.
+     *
+     * @return list<array{id: string, page: ?string, events: list<string>}>
+     */
+    public function handle(array $payload): array
     {
-        if (($payload['object'] ?? null) !== 'page') {
-            return;
+        $channel = match ($payload['object'] ?? null) {
+            'page' => 'messenger',
+            'instagram' => 'instagram',
+            default => null,
+        };
+        if (! $channel) {
+            return [];
         }
 
+        $summary = [];
         foreach ($payload['entry'] ?? [] as $entry) {
-            $page = Page::where('page_id', (string) ($entry['id'] ?? ''))->first();
+            $id = (string) ($entry['id'] ?? '');
+            $page = $id === '' ? null : Page::where($channel === 'instagram' ? 'ig_account_id' : 'page_id', $id)->first();
+            $events = array_map([self::class, 'kind'], $entry['messaging'] ?? []);
+            if (! isset($entry['messaging']) && isset($entry['changes'])) {
+                $events = array_map(fn ($c) => 'change:'.($c['field'] ?? '?'), $entry['changes']);
+            }
+            $summary[] = ['id' => $id, 'page' => $page?->name, 'events' => $events];
+
             if (! $page) {
                 continue;
             }
             foreach ($entry['messaging'] ?? [] as $event) {
-                $this->event($page, $event);
+                $this->event($page, $channel, $event);
             }
         }
 
@@ -45,16 +70,45 @@ class MessengerWebhook
                 $conversation->update(['needs_human' => true]);
             }
         }
+
+        return $summary;
     }
 
-    private function event(Page $page, array $event): void
+    /** Short name of a messaging event, for the webhook log. */
+    private static function kind(array $event): string
     {
         $message = $event['message'] ?? null;
+
+        return match (true) {
+            $message !== null && ($message['is_deleted'] ?? false) => 'deleted',
+            $message !== null && ($message['is_echo'] ?? false) => 'echo',
+            $message !== null => 'message',
+            isset($event['postback']) => 'postback',
+            isset($event['referral']) => 'referral',
+            isset($event['read']) => 'read',
+            isset($event['delivery']) => 'delivery',
+            isset($event['reaction']) => 'reaction',
+            default => 'other',
+        };
+    }
+
+    private function event(Page $page, string $channel, array $event): void
+    {
+        $message = $event['message'] ?? null;
+        if ($message['is_deleted'] ?? false) {
+            return; // Instagram "unsend"; keep what we have.
+        }
         $isEcho = (bool) ($message['is_echo'] ?? false);
 
-        // For echoes the page is the sender and the customer is the recipient.
-        $psid = (string) ($isEcho ? ($event['recipient']['id'] ?? '') : ($event['sender']['id'] ?? ''));
-        if ($psid === '' || $psid === $page->page_id) {
+        // For echoes the business is the sender and the customer is the recipient.
+        $ownId = $channel === 'instagram' ? $page->ig_account_id : $page->page_id;
+        $customerId = (string) ($isEcho ? ($event['recipient']['id'] ?? '') : ($event['sender']['id'] ?? ''));
+        if ($customerId === '' || $customerId === $ownId) {
+            return;
+        }
+
+        // Only events we act on create a conversation (not reads, reactions, etc.).
+        if (! $message && ! isset($event['postback']) && ! isset($event['referral'])) {
             return;
         }
 
@@ -63,7 +117,7 @@ class MessengerWebhook
             ? Carbon::createFromTimestamp(((float) $event['timestamp']) / 1000, config('app.timezone'))
             : now();
 
-        $conversation = $this->conversation($page, $psid);
+        $conversation = $this->conversation($page, $channel, $customerId);
 
         $referral = $event['referral'] ?? $message['referral'] ?? $event['postback']['referral'] ?? null;
         if ($referral) {
@@ -73,7 +127,7 @@ class MessengerWebhook
         if ($message && $isEcho) {
             $this->echo($conversation, $message, $at);
         } elseif ($message) {
-            $this->incoming($conversation, $message['mid'] ?? null, $message['text'] ?? null, $message['attachments'] ?? [], $at);
+            $this->incoming($conversation, $message['mid'] ?? null, $this->textOf($message), $message['attachments'] ?? [], $at);
         } elseif (isset($event['postback'])) {
             $title = $event['postback']['title'] ?? $event['postback']['payload'] ?? 'Button';
             $this->incoming($conversation, $event['postback']['mid'] ?? null, $title, [], $at);
@@ -82,15 +136,26 @@ class MessengerWebhook
         $conversation->save();
     }
 
-    private function conversation(Page $page, string $psid): Conversation
+    /** Message text, noting Instagram story replies so the team knows the context. */
+    private function textOf(array $message): ?string
     {
-        $conversation = Conversation::firstOrNew(['page_id' => $page->id, 'psid' => $psid]);
+        $text = $message['text'] ?? null;
+        if (isset($message['reply_to']['story'])) {
+            $text = '↩️ Replied to your story'.($text ? ': '.$text : '');
+        }
+
+        return $text;
+    }
+
+    private function conversation(Page $page, string $channel, string $customerId): Conversation
+    {
+        $conversation = Conversation::firstOrNew(['page_id' => $page->id, 'channel' => $channel, 'psid' => $customerId]);
         $isNew = ! $conversation->exists;
 
         // Meta often blocks the name/pic lookup for a new PSID; keep retrying on
         // later messages instead of giving up forever after the first attempt.
         if ($isNew || ! $conversation->customer_name) {
-            $changed = $this->applyProfile($conversation, $page, $psid);
+            $changed = $this->applyProfile($conversation, $page, $customerId, $channel);
             if ($isNew || $changed) {
                 $conversation->save();
             }
@@ -101,9 +166,9 @@ class MessengerWebhook
     }
 
     /** Fetch the customer's profile and apply any new name/pic. Returns true if something changed. */
-    private function applyProfile(Conversation $conversation, Page $page, string $psid): bool
+    private function applyProfile(Conversation $conversation, Page $page, string $customerId, string $channel): bool
     {
-        $profile = $this->graph->customerProfile($page, $psid);
+        $profile = $this->graph->customerProfile($page, $customerId, $channel);
         $changed = false;
 
         if ($profile['name'] && $conversation->customer_name !== $profile['name']) {
@@ -150,7 +215,7 @@ class MessengerWebhook
         $this->needsReply[$conversation->id] = $conversation;
     }
 
-    /** A message sent by the page: either by this app (already stored) or by a person in Business Suite. */
+    /** A message sent by the business: either by this app (already stored) or by a person in Business Suite / the Instagram app. */
     private function echo(Conversation $conversation, array $message, Carbon $at): void
     {
         $mid = $message['mid'] ?? null;
@@ -159,6 +224,9 @@ class MessengerWebhook
         }
         if ((string) ($message['app_id'] ?? '') === (string) config('services.meta.app_id')) {
             return; // Sent by us; the sender stores it with its mid.
+        }
+        if ($this->claimOwnMessage($conversation, $message, $mid)) {
+            return; // Sent by us (Instagram echoes carry no app id).
         }
 
         $conversation->messages()->create([
@@ -175,8 +243,38 @@ class MessengerWebhook
             'last_message_at' => $at,
         ]);
 
-        // A person replied from Meta Business Suite / the Pages app: let them handle it.
+        // A person replied from Meta Business Suite or the Instagram app: let them handle it.
         $conversation->pauseAi((int) Setting::get('ai_pause_hours'));
+    }
+
+    /**
+     * Match an echo to a message this app sent in the last few minutes (it may still
+     * be in flight, or be one part of a long reply that was split). Returns true when
+     * the echo is ours.
+     */
+    private function claimOwnMessage(Conversation $conversation, array $message, ?string $mid): bool
+    {
+        $text = trim((string) ($message['text'] ?? ''));
+        $recent = $conversation->messages()
+            ->where('direction', 'out')
+            ->where('sender_type', '!=', 'business_suite')
+            ->whereIn('status', ['sending', 'sent'])
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->oldest('id')
+            ->get();
+
+        $own = $recent->first(fn (Message $m) => $text === ''
+            ? $m->text === null && ! empty($m->attachments) && $m->mid === null
+            : $m->text !== null && str_contains($m->text, $text));
+
+        if (! $own) {
+            return false;
+        }
+        if ($mid && $own->mid === null) {
+            $own->update(['mid' => $mid]);
+        }
+
+        return true;
     }
 
     private function applyReferral(Conversation $conversation, array $referral): void

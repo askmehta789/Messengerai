@@ -83,6 +83,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
         Route::get('/pages/connect', [PageController::class, 'connect'])->name('pages.connect');
         Route::get('/pages/callback', [PageController::class, 'callback'])->name('pages.callback');
+        Route::get('/pages/diagnostics', [PageController::class, 'diagnostics'])->name('pages.diagnostics');
         Route::patch('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
         Route::post('/pages/{page}/resubscribe', [PageController::class, 'resubscribe'])->name('pages.resubscribe');
         Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');

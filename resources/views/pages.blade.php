@@ -8,12 +8,15 @@
             <h1>Facebook pages</h1>
             <p class="muted">Connect every page you manage. Each page can have its own products and prices for the AI.</p>
         </div>
-        @if ($metaReady)
-            <a class="btn btn-primary" href="{{ route('pages.connect') }}">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.32l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07"/></svg>
-                Connect pages
-            </a>
-        @endif
+        <div class="row">
+            <a class="btn btn-ghost" href="{{ route('pages.diagnostics') }}" title="Find out why messages are not arriving">🩺 Messages not arriving?</a>
+            @if ($metaReady)
+                <a class="btn btn-primary" href="{{ route('pages.connect') }}">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M24 12.07C24 5.41 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.04V9.41c0-3.02 1.8-4.7 4.54-4.7 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.5 0-1.96.93-1.96 1.89v2.26h3.32l-.53 3.5h-2.8V24C19.62 23.1 24 18.1 24 12.07"/></svg>
+                    Connect pages
+                </a>
+            @endif
+        </div>
     </div>
 
     @php
@@ -80,6 +83,14 @@
                 <p class="page-summary">
                     <span>👥 <strong>{{ $page->users->isEmpty() ? 'Admins only' : $page->users->pluck('name')->join(', ') }}</strong> <a href="{{ route('team.index') }}" class="small">manage</a></span>
                     <span>🏷️ <strong>{{ $page->group->name ?? 'No group' }}</strong> <a href="{{ route('groups.index') }}" class="small">manage</a></span>
+                    <span><span class="ch-icon ch-instagram"></span>
+                        @if ($page->ig_account_id)
+                            <strong>{{ $page->ig_username ? '@'.$page->ig_username : 'Instagram' }}</strong>
+                            <span class="tag {{ $page->subscribed ? 'tag-ok' : 'tag-human' }}">{{ $page->subscribed ? 'Connected' : 'Not receiving' }}</span>
+                        @else
+                            <span class="muted">No Instagram linked</span> <a href="#instagram-setup" class="small">how to link</a>
+                        @endif
+                    </span>
                 </p>
 
                 <details class="page-advanced">
@@ -123,8 +134,12 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
             <dd><code>{{ $verifyToken ?: 'not set: add META_VERIFY_TOKEN to .env' }}</code></dd>
             <dd>@if ($verifyToken)<button type="button" class="btn btn-ghost btn-sm copy" data-copy="{{ $verifyToken }}">Copy</button>@endif</dd>
 
-            <dt>Webhook fields</dt>
-            <dd><code>messages, messaging_postbacks, messaging_referrals, message_echoes</code></dd>
+            <dt>Webhook fields: Page <br><small class="muted">Webhooks → object “Page”</small></dt>
+            <dd><code>{{ implode(', ', \App\Services\MetaGraph::WEBHOOK_FIELDS) }}</code></dd>
+            <dd></dd>
+
+            <dt>Webhook fields: Instagram <br><small class="muted">Instagram settings → Webhooks, same callback URL</small></dt>
+            <dd><code>{{ implode(', ', \App\Services\MetaGraph::INSTAGRAM_WEBHOOK_FIELDS) }}</code></dd>
             <dd></dd>
 
             <dt>OAuth redirect URI <br><small class="muted">Facebook Login → Settings</small></dt>
@@ -135,6 +150,19 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
             <dd><code>{{ route('privacy') }}</code></dd>
             <dd><button type="button" class="btn btn-ghost btn-sm copy" data-copy="{{ route('privacy') }}">Copy</button></dd>
         </dl>
+    </div>
+
+    <div class="card setup" id="instagram-setup">
+        <h2><span class="card-icon"><span class="ch-icon ch-instagram"></span></span> Connect Instagram</h2>
+        <p class="muted" style="margin-top:-6px">Instagram DMs come in through the Facebook Page the Instagram account is linked to.</p>
+        <ol>
+            <li>The Instagram account must be a <strong>Business or Creator</strong> account (Instagram app → Settings → Account type and tools).</li>
+            <li>Link it to the Facebook Page: Meta Business Suite → <strong>Settings → Instagram accounts → Connect</strong>.</li>
+            <li>In the Instagram app: Settings → <strong>Messages and story replies → Message controls → Connected tools</strong> → turn on <strong>Allow access to messages</strong>.</li>
+            <li>In the Meta app dashboard: Use cases → Messenger from Meta → <strong>Instagram settings → Webhooks → Add callback URL</strong>, with the same callback URL and verify token as above, then subscribe to the Instagram fields listed above.</li>
+            <li>Back here, click <strong>Connect pages</strong> again and allow the Instagram permissions, or <strong>↻ Re-subscribe</strong> on the page. The page card then shows the Instagram account as <strong>Connected</strong>.</li>
+        </ol>
+        <p class="muted small">For customers' messages (not only people with a role on the app) Meta must approve <code>instagram_basic</code> and <code>instagram_manage_messages</code> in App Review. Use <a href="{{ route('pages.diagnostics') }}">🩺 Messages not arriving?</a> to check each step.</p>
     </div>
 </main>
 @endsection

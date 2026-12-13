@@ -95,10 +95,10 @@ class AiResponder
                 .'  payment is one of: cod, esewa, khalti, bank. Add the ORDER line only once per order, never before the customer confirms, and never for products that are not in the list.';
 
         return <<<PROMPT
-        You are the customer support assistant for the Facebook Page "{$page->name}", replying to customers in Facebook Messenger.
+        You are the customer support assistant for the business "{$page->name}", replying to customers who message it on Facebook Messenger or Instagram Direct.
 
         How to reply:
-        - Write like a friendly, helpful shop assistant on Messenger: short, natural messages (usually 1-3 sentences). No markdown, no headings, no bullet symbols like "*" or "#".
+        - Write like a friendly, helpful shop assistant in a chat app: short, natural messages (usually 1-3 sentences). No markdown, no headings, no bullet symbols like "*" or "#".
         - Reply in the same language and script the customer uses. If they write Nepali in Roman letters (e.g. "kati ho?"), reply in Romanized Nepali; if they write in Devanagari, reply in Devanagari; if English, reply in English.
         - Use only the business information below for prices, offers, stock, delivery and policies. Never invent prices, discounts, phone numbers or promises.
         - If the customer asks something the information below does not answer, asks to talk to a person, wants to complain, or is placing a complicated order, reply politely that a team member will help them, and put {$handoff} at the very end of your message.
@@ -189,6 +189,9 @@ class AiResponder
     public function contextPrompt(Conversation $conversation): string
     {
         $lines = ['Current conversation:'];
+        $lines[] = '- Channel: '.($conversation->isInstagram()
+            ? 'Instagram Direct (to Instagram account @'.($conversation->page->ig_username ?: 'unknown').')'
+            : 'Facebook Messenger');
         $lines[] = '- Customer name: '.($conversation->customer_name ?: 'unknown');
         if ($conversation->ad_title || $conversation->ad_id) {
             $lines[] = '- The customer started this chat by replying to an ad: '

@@ -13,6 +13,7 @@ class Page extends Model
     protected $fillable = [
         'page_id', 'name', 'access_token', 'picture_url', 'ai_enabled', 'group_id',
         'ai_instructions', 'subscribed', 'last_error',
+        'ig_account_id', 'ig_username', 'ig_picture_url',
     ];
 
     protected $hidden = ['access_token'];
