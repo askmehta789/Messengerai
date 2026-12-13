@@ -3,7 +3,9 @@ deployment:
   tasks:
     - export DEPLOYPATH=$HOME/luprah.site/metaai/
     - export REPOPATH=$PWD
-    - if [ "$(cd "$REPOPATH" && pwd)" != "$(cd "$DEPLOYPATH" && pwd 2>/dev/null)" ]; then /bin/cp -R $REPOPATH/. $DEPLOYPATH; fi
+    # Copy the code but never the .git folder: the live folder has its own read-only
+    # .git files, and "cp -R" failing on them stopped the deploy before the migrations ran.
+    - if [ "$(cd "$REPOPATH" && pwd)" != "$(cd "$DEPLOYPATH" && pwd 2>/dev/null)" ]; then /bin/rsync -a --exclude='.git' --exclude='.env' "$REPOPATH/" "$DEPLOYPATH"; fi
     - /usr/local/bin/php $DEPLOYPATH/artisan migrate --force
     - /usr/local/bin/php $DEPLOYPATH/artisan config:cache
     - /usr/local/bin/php $DEPLOYPATH/artisan route:cache

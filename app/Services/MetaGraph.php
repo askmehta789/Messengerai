@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Page;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -157,19 +159,61 @@ class MetaGraph
     }
 
     /**
-     * Apps subscribed to a Page's webhooks, with their fields.
+     * For many pages at once (in parallel): the apps subscribed to each page's webhooks
+     * and its linked Instagram account. A failed lookup is returned as a RuntimeException.
      *
-     * @return list<array{id: string, name: ?string, fields: list<string>}>
+     * @param  iterable<Page>  $pages
+     * @return array<int, array{subscriptions: list<array{id: string, name: ?string, fields: list<string>}>|RuntimeException, instagram: array{id: string, username: ?string, picture: ?string}|null|RuntimeException}>
      */
-    public function pageSubscriptions(Page $page): array
+    public function pageStatuses(iterable $pages, int $concurrency = 10): array
     {
-        $res = $this->call('get', "{$page->page_id}/subscribed_apps", ['access_token' => $page->access_token]);
+        $version = config('services.meta.graph_version');
+        $base = "https://graph.facebook.com/{$version}/";
+        $result = [];
 
-        return array_map(fn (array $a) => [
-            'id' => (string) ($a['id'] ?? ''),
-            'name' => $a['name'] ?? null,
-            'fields' => array_values($a['subscribed_fields'] ?? []),
-        ], $res['data'] ?? []);
+        foreach (collect($pages)->chunk($concurrency) as $chunk) {
+            $responses = Http::pool(function (Pool $pool) use ($chunk, $base) {
+                foreach ($chunk as $page) {
+                    $pool->as("s{$page->id}")->acceptJson()->timeout(15)
+                        ->get($base.$page->page_id.'/subscribed_apps', ['access_token' => $page->access_token]);
+                    $pool->as("i{$page->id}")->acceptJson()->timeout(15)
+                        ->get($base.$page->page_id, [
+                            'fields' => 'instagram_business_account{id,username,profile_picture_url}',
+                            'access_token' => $page->access_token,
+                        ]);
+                }
+            });
+
+            foreach ($chunk as $page) {
+                $subs = self::poolResult($responses["s{$page->id}"] ?? null);
+                $ig = self::poolResult($responses["i{$page->id}"] ?? null);
+                $result[$page->id] = [
+                    'subscriptions' => $subs instanceof RuntimeException ? $subs : array_map(fn (array $a) => [
+                        'id' => (string) ($a['id'] ?? ''),
+                        'name' => $a['name'] ?? null,
+                        'fields' => array_values($a['subscribed_fields'] ?? []),
+                    ], $subs['data'] ?? []),
+                    'instagram' => $ig instanceof RuntimeException ? $ig : self::instagramFrom($ig),
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /** Body of a pooled response, or the error as a RuntimeException. */
+    private static function poolResult(mixed $response): array|RuntimeException
+    {
+        if (! $response instanceof Response) {
+            $detail = $response instanceof \Throwable ? $response->getMessage() : 'no response';
+
+            return new RuntimeException('Could not reach Meta: '.$detail);
+        }
+        if ($response->failed()) {
+            return new RuntimeException('Meta API error: '.($response->json('error.message') ?? $response->body()));
+        }
+
+        return $response->json() ?? [];
     }
 
     /**

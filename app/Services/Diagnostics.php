@@ -117,52 +117,83 @@ class Diagnostics
             return;
         }
 
+        // All pages are checked in parallel; problems are listed by page name, so the
+        // report stays short even with dozens of pages.
         $appId = (string) config('services.meta.app_id');
+        $statuses = $this->graph->pageStatuses($pages);
+        $total = $pages->count();
+
+        $unreachable = [];
+        $badToken = [];
+        $notSubscribed = [];
+        $linked = [];
+        $notSaved = [];
+        $igUnreadable = [];
         foreach ($pages as $page) {
-            try {
-                $apps = collect($this->graph->pageSubscriptions($page));
-            } catch (RuntimeException $e) {
-                $network = str_starts_with($e->getMessage(), 'Could not reach Meta');
-                $this->add($page->name, self::FAIL, $network ? 'The server can reach Meta' : 'Page access token works', $e->getMessage(),
-                    $network
-                        ? 'The server cannot connect to graph.facebook.com (network, firewall or SSL certificates). Ask your hosting support to allow outgoing HTTPS to graph.facebook.com.'
-                        : 'The token expired or the permission was removed. Pages → Connect pages again (log in as a page admin).');
+            $status = $statuses[$page->id] ?? null;
+            $subs = $status['subscriptions'] ?? new RuntimeException('no response');
+            if ($subs instanceof RuntimeException) {
+                if (str_starts_with($subs->getMessage(), 'Could not reach Meta')) {
+                    $unreachable[$page->name] = $subs->getMessage();
+                } else {
+                    $badToken[$page->name] = $subs->getMessage();
+                }
 
                 continue;
             }
-            $ours = $apps->firstWhere('id', $appId);
-            $this->add($page->name, $ours ? self::OK : self::FAIL, 'This app is subscribed to the page',
-                $ours ? 'Fields: '.implode(', ', $ours['fields']) : 'Subscribed apps: '.($apps->pluck('name')->filter()->implode(', ') ?: 'none'),
-                $ours ? null : 'Click ↻ Re-subscribe on this page in Pages.');
+            if (! collect($subs)->firstWhere('id', $appId)) {
+                $notSubscribed[] = $page->name;
+            }
 
-            $this->instagram($page);
+            $ig = $status['instagram'];
+            if ($ig instanceof RuntimeException) {
+                $igUnreadable[$page->name] = $ig->getMessage();
+            } elseif ($ig) {
+                $linked[] = $page->name.' → @'.($ig['username'] ?? $ig['id']);
+                if ($page->ig_account_id !== $ig['id']) {
+                    $notSaved[] = $page->name.' (@'.($ig['username'] ?? $ig['id']).')';
+                }
+            }
+        }
+
+        if ($unreachable) {
+            $this->add('Pages', self::FAIL, 'The server can reach Meta', self::list($unreachable),
+                'The server cannot connect to graph.facebook.com (network, firewall or SSL certificates). Ask your hosting support to allow outgoing HTTPS to graph.facebook.com.');
+        }
+        $this->add('Pages', $badToken ? self::FAIL : self::OK, 'Page access tokens work',
+            $badToken ? count($badToken)." of {$total} pages fail: ".self::list($badToken) : "All {$total} pages",
+            $badToken ? 'The token expired or the permission was removed. Pages → Connect pages again (log in as an admin of these pages).' : null);
+        $this->add('Pages', $notSubscribed ? self::FAIL : self::OK, 'This app is subscribed to every page',
+            $notSubscribed ? count($notSubscribed).' not subscribed: '.implode(', ', $notSubscribed) : 'All pages with a working token',
+            $notSubscribed ? 'Click ↻ Re-subscribe on these pages in Pages.' : null);
+
+        if ($igUnreadable && ! $linked) {
+            $this->add('Instagram', self::WARN, 'Instagram accounts can be read', count($igUnreadable).' pages: '.self::list($igUnreadable, 3),
+                'Connect pages again and allow the Instagram permissions (instagram_basic, instagram_manage_messages).');
+        }
+        $this->add('Instagram', $linked ? self::OK : self::WARN, 'At least one page has an Instagram account linked',
+            $linked ? implode(', ', $linked) : 'None of the '.$total.' pages has an Instagram professional account linked.',
+            $linked ? null : 'Link the Instagram Business/Creator account to its Facebook Page (Business Suite → Settings → Instagram accounts), then ↻ Re-subscribe that page.');
+        if ($notSaved) {
+            $this->add('Instagram', self::FAIL, 'Linked Instagram accounts are saved in the inbox', implode(', ', $notSaved),
+                'Click ↻ Re-subscribe on these pages in Pages (or Connect pages again) to save them.');
+        }
+        if ($linked) {
+            $this->add('Instagram', self::WARN, 'Instagram “Allow access to messages” is on', 'Meta does not report this setting; check it in the Instagram app.',
+                'Instagram app → Settings → Messages and story replies → Message controls → Connected tools → Allow access to messages.');
         }
     }
 
-    private function instagram(Page $page): void
+    /** "Page A (reason), Page B (reason) and 3 more". */
+    private static function list(array $errorsByName, int $max = 5): string
     {
-        try {
-            $ig = $this->graph->instagramAccount($page);
-        } catch (RuntimeException $e) {
-            $this->add($page->name, self::WARN, 'Instagram account can be read', $e->getMessage(),
-                'Connect pages again and allow the Instagram permissions (instagram_basic, instagram_manage_messages).');
-
-            return;
+        $items = [];
+        foreach (array_slice($errorsByName, 0, $max, true) as $name => $error) {
+            $items[] = "{$name} ({$error})";
         }
+        $more = count($errorsByName) - count($items);
 
-        if (! $ig) {
-            $this->add($page->name, self::WARN, 'Instagram account is linked to this page', 'None linked.',
-                'Link the Instagram Business/Creator account to this Facebook Page (Business Suite → Settings → Instagram accounts), then ↻ Re-subscribe.');
-
-            return;
-        }
-
-        $stored = $page->ig_account_id === $ig['id'];
-        $this->add($page->name, $stored ? self::OK : self::FAIL, 'Instagram account is linked and saved',
-            '@'.($ig['username'] ?? $ig['id']).($stored ? '' : ' is linked on Facebook but not saved here'),
-            $stored ? null : 'Click ↻ Re-subscribe on this page in Pages to save it.');
-        $this->add($page->name, self::WARN, 'Instagram “Allow access to messages” is on', 'Meta does not report this setting; check it in the Instagram app.',
-            'Instagram app → Settings → Messages and story replies → Message controls → Connected tools → Allow access to messages.');
+        return implode(', ', $items).($more > 0 ? " and {$more} more" : '');
     }
 
     private function traffic(): void

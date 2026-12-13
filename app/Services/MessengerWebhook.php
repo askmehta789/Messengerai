@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Page;
 use App\Models\Setting;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -149,14 +150,15 @@ class MessengerWebhook
 
     private function conversation(Page $page, string $channel, string $customerId): Conversation
     {
-        $conversation = Conversation::firstOrNew(['page_id' => $page->id, 'channel' => $channel, 'psid' => $customerId]);
-        $isNew = ! $conversation->exists;
+        // A new customer often sends two messages at once, and Meta delivers them in
+        // parallel requests. firstOrCreate inserts, and if the other request won the
+        // race (unique index), loads its row instead of failing and dropping the message.
+        $conversation = Conversation::firstOrCreate(['page_id' => $page->id, 'channel' => $channel, 'psid' => $customerId]);
 
         // Meta often blocks the name/pic lookup for a new PSID; keep retrying on
         // later messages instead of giving up forever after the first attempt.
-        if ($isNew || ! $conversation->customer_name) {
-            $changed = $this->applyProfile($conversation, $page, $customerId, $channel);
-            if ($isNew || $changed) {
+        if ($conversation->wasRecentlyCreated || ! $conversation->customer_name) {
+            if ($this->applyProfile($conversation, $page, $customerId, $channel)) {
                 $conversation->save();
             }
         }
@@ -194,14 +196,18 @@ class MessengerWebhook
             'url' => $a['payload']['url'] ?? null,
         ], $attachments);
 
-        $conversation->messages()->create([
-            'mid' => $mid,
-            'direction' => 'in',
-            'sender_type' => 'customer',
-            'text' => $text,
-            'attachments' => $attachments ?: null,
-            'sent_at' => $at,
-        ]);
+        try {
+            $conversation->messages()->create([
+                'mid' => $mid,
+                'direction' => 'in',
+                'sender_type' => 'customer',
+                'text' => $text,
+                'attachments' => $attachments ?: null,
+                'sent_at' => $at,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return; // A parallel retry of the same webhook stored it first.
+        }
 
         $conversation->fill([
             'last_message_text' => $text ?: '['.($attachments[0]['type'] ?? 'attachment').']',
@@ -229,13 +235,17 @@ class MessengerWebhook
             return; // Sent by us (Instagram echoes carry no app id).
         }
 
-        $conversation->messages()->create([
-            'mid' => $mid,
-            'direction' => 'out',
-            'sender_type' => 'business_suite',
-            'text' => $message['text'] ?? null,
-            'sent_at' => $at,
-        ]);
+        try {
+            $conversation->messages()->create([
+                'mid' => $mid,
+                'direction' => 'out',
+                'sender_type' => 'business_suite',
+                'text' => $message['text'] ?? null,
+                'sent_at' => $at,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return; // A parallel retry of the same webhook stored it first.
+        }
 
         $conversation->fill([
             'last_message_text' => $message['text'] ?? '[attachment]',
