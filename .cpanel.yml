@@ -5,7 +5,10 @@ deployment:
     - export REPOPATH=$PWD
     # Copy the code but never the .git folder: the live folder has its own read-only
     # .git files, and "cp -R" failing on them stopped the deploy before the migrations ran.
-    - if [ "$(cd "$REPOPATH" && pwd)" != "$(cd "$DEPLOYPATH" && pwd 2>/dev/null)" ]; then /bin/rsync -a --exclude='.git' --exclude='.env' "$REPOPATH/" "$DEPLOYPATH"; fi
+    # -rlt (not -a): do NOT copy permissions. The repository folder is private (700);
+    # copying that onto the live folder made the whole site return 404.
+    - if [ "$(cd "$REPOPATH" && pwd)" != "$(cd "$DEPLOYPATH" && pwd 2>/dev/null)" ]; then /bin/rsync -rlt --exclude='.git' --exclude='.env' "$REPOPATH/" "$DEPLOYPATH"; fi
+    - /bin/chmod 755 $DEPLOYPATH $DEPLOYPATH/public
     - /usr/local/bin/php $DEPLOYPATH/artisan migrate --force
     - /usr/local/bin/php $DEPLOYPATH/artisan config:cache
     - /usr/local/bin/php $DEPLOYPATH/artisan route:cache
