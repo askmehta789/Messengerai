@@ -40,17 +40,22 @@ class PageController extends Controller
         }
 
         $state = Str::random(40);
-        $request->session()->put('meta_oauth_state', $state);
+        // Keep the last few attempts: a second tab or a double click must not cancel the first login.
+        $states = $this->loginStates($request) + [$state => time()];
+        $request->session()->put('meta_oauth_states', array_slice($states, -5, null, true));
 
         return redirect()->away($graph->loginUrl(route('pages.callback'), $state));
     }
 
     public function callback(Request $request, MetaGraph $graph)
     {
-        $expected = $request->session()->pull('meta_oauth_state');
-        if (! $expected || ! hash_equals($expected, (string) $request->query('state'))) {
-            return redirect()->route('pages.index')->with('error', 'Facebook login expired. Please try again.');
+        $states = $this->loginStates($request);
+        $state = $request->query('state');
+        if (! is_string($state) || ! isset($states[$state])) {
+            return redirect()->route('pages.index')->with('error', 'Facebook login expired. Click Connect pages to try again.');
         }
+        unset($states[$state]); // each attempt works once
+        $request->session()->put('meta_oauth_states', $states);
         if ($request->filled('error')) {
             return redirect()->route('pages.index')->with('error', 'Facebook login was cancelled: '.$request->query('error_description', $request->query('error')));
         }
@@ -90,7 +95,20 @@ class PageController extends Controller
         $redirect = redirect()->route('pages.index')->with('status', "Connected {$connected} page(s)"
             .(MetaGraph::instagramEnabled() ? " and {$instagram} Instagram account(s)" : '').'.');
 
+        // Facebook shares only the pages ticked in its dialog and silently reuses the last selection.
+        $missing = Page::whereNotIn('page_id', array_column($managed, 'id'))->count();
+        if ($missing) {
+            $errors[] = "Facebook shared only ".count($managed)." page(s). {$missing} other page(s) in this inbox were not included, so replies may fail on them. "
+                .'Click Connect pages, choose “Edit settings” on Facebook (not “Continue”) and tick all your pages. Pages managed by another Facebook account must be connected from that account.';
+        }
+
         return $errors ? $redirect->with('error', implode(' | ', $errors)) : $redirect;
+    }
+
+    /** @return array<string, int> Facebook login attempts started in the last hour: state => start time */
+    private function loginStates(Request $request): array
+    {
+        return array_filter((array) $request->session()->get('meta_oauth_states', []), fn ($at) => $at > time() - 3600);
     }
 
     public function update(Request $request, Page $page)
