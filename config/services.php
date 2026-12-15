@@ -33,6 +33,9 @@ return [
         'app_secret' => env('META_APP_SECRET'),
         'verify_token' => env('META_VERIFY_TOKEN'),
         'graph_version' => env('META_GRAPH_VERSION', 'v24.0'),
+        // Turn on only after instagram_basic and instagram_manage_messages are added to the
+        // Meta app: Facebook blocks the whole page login when asked for unknown permissions.
+        'instagram' => (bool) env('META_INSTAGRAM', false),
     ],
 
     'slack' => [

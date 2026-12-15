@@ -42,6 +42,11 @@ class Page extends Model
         return $this->belongsToMany(User::class);
     }
 
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
     public function group(): BelongsTo
     {
         return $this->belongsTo(Group::class);

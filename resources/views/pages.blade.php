@@ -48,10 +48,51 @@
             <p class="muted">Click <strong>Connect pages</strong>, log in with Facebook and tick all the pages you want in this inbox.</p>
         </div>
     @else
+        @if ($errors->any())
+            <div class="flash flash-err" style="border-radius:8px;margin-bottom:12px">{{ $errors->first() }}</div>
+        @endif
+        <div class="bulk-bar" id="bulk-bar">
+            <input type="search" id="page-search" placeholder="Search {{ $pages->count() }} pages" aria-label="Search pages">
+            <button type="button" class="btn btn-ghost btn-sm" data-select="all">Select all</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-select="empty">Select pages with no conversations</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-select="none">Clear</button>
+            <span class="grow"></span>
+            <span class="muted" id="bulk-count">Tick pages to remove them</span>
+            <button type="button" class="btn btn-danger btn-sm" id="bulk-open" disabled>Remove selected</button>
+        </div>
+
+        <dialog class="dialog" id="bulk-dialog">
+            <form method="post" action="{{ route('pages.bulk-destroy') }}" id="bulk-remove" class="dialog-form">
+                @csrf @method('delete')
+                <header class="dialog-head">
+                    <h2 id="bulk-title">Remove pages</h2>
+                    <button type="button" class="icon-btn" data-bulk-close aria-label="Close">✕</button>
+                </header>
+                <div class="dialog-body">
+                    <p id="bulk-names" class="bulk-names"></p>
+                    <p>This permanently deletes <strong id="bulk-conversations"></strong> with all their messages. It cannot be undone.</p>
+                    <div id="bulk-orders-box" class="bulk-orders">
+                        <p id="bulk-orders"></p>
+                        <label class="check"><input type="checkbox" name="delete_orders" value="1"> Also delete their orders (export them from Orders first if you need them)</label>
+                    </div>
+                    <p class="muted small">Products that belong only to these pages are hidden, not deleted. Your pages on Facebook are not changed.</p>
+                    <label>Type REMOVE to confirm
+                        <input name="confirm" autocomplete="off" required pattern="REMOVE" placeholder="REMOVE">
+                    </label>
+                </div>
+                <footer class="dialog-foot">
+                    <button type="button" class="btn btn-ghost" data-bulk-close>Cancel</button>
+                    <button type="submit" class="btn btn-danger">Remove pages</button>
+                </footer>
+            </form>
+        </dialog>
+
         <div class="pages-grid">
         @foreach ($pages as $page)
-            <div class="card page-card">
+            <div class="card page-card" data-page-name="{{ mb_strtolower($page->name) }}">
                 <div class="page-card-head">
+                    <input type="checkbox" class="page-pick" name="pages[]" value="{{ $page->id }}" form="bulk-remove" aria-label="Select {{ $page->name }}"
+                           data-name="{{ $page->name }}" data-conversations="{{ $page->conversations_count }}" data-orders="{{ $page->orders_count }}">
                     @if ($page->picture_url)
                         <img class="avatar" src="{{ $page->picture_url }}" alt="" referrerpolicy="no-referrer">
                     @else
@@ -84,7 +125,9 @@
                     <span>👥 <strong>{{ $page->users->isEmpty() ? 'Admins only' : $page->users->pluck('name')->join(', ') }}</strong> <a href="{{ route('team.index') }}" class="small">manage</a></span>
                     <span>🏷️ <strong>{{ $page->group->name ?? 'No group' }}</strong> <a href="{{ route('groups.index') }}" class="small">manage</a></span>
                     <span><span class="ch-icon ch-instagram"></span>
-                        @if ($page->ig_account_id)
+                        @if (! \App\Services\MetaGraph::instagramEnabled())
+                            <span class="muted">Instagram is off</span> <a href="#instagram-setup" class="small">how to turn on</a>
+                        @elseif ($page->ig_account_id)
                             <strong>{{ $page->ig_username ? '@'.$page->ig_username : 'Instagram' }}</strong>
                             <span class="tag {{ $page->subscribed ? 'tag-ok' : 'tag-human' }}">{{ $page->subscribed ? 'Connected' : 'Not receiving' }}</span>
                         @else
@@ -116,7 +159,7 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
                 </details>
                 <form id="resub-{{ $page->id }}" method="post" action="{{ route('pages.resubscribe', $page) }}" hidden>@csrf</form>
                 <form id="del-{{ $page->id }}" method="post" action="{{ route('pages.destroy', $page) }}" hidden
-                      onsubmit="return confirm('Disconnect {{ addslashes($page->name) }}? Its conversations will be deleted from this inbox.')">@csrf @method('delete')</form>
+                      onsubmit="return confirm('Disconnect this page? Its {{ $page->conversations_count }} conversation(s) will be deleted from this inbox. A page with orders is kept.')">@csrf @method('delete')</form>
             </div>
         @endforeach
         </div>
@@ -160,6 +203,7 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
             <li>Link it to the Facebook Page: Meta Business Suite → <strong>Settings → Instagram accounts → Connect</strong>.</li>
             <li>In the Instagram app: Settings → <strong>Messages and story replies → Message controls → Connected tools</strong> → turn on <strong>Allow access to messages</strong>.</li>
             <li>In the Meta app dashboard: Use cases → Messenger from Meta → <strong>Instagram settings → Webhooks → Add callback URL</strong>, with the same callback URL and verify token as above, then subscribe to the Instagram fields listed above.</li>
+            <li>In the Meta app dashboard, add <code>instagram_basic</code> and <code>instagram_manage_messages</code> under <strong>Permissions and features</strong>. Only then set <code>META_INSTAGRAM=true</code> in <code>.env</code> and run <code>php artisan config:cache</code>. Turning it on earlier makes Facebook block the login with “Invalid Scopes”.</li>
             <li>Back here, click <strong>Connect pages</strong> again and allow the Instagram permissions, or <strong>↻ Re-subscribe</strong> on the page. The page card then shows the Instagram account as <strong>Connected</strong>.</li>
         </ol>
         <p class="muted small">For customers' messages (not only people with a role on the app) Meta must approve <code>instagram_basic</code> and <code>instagram_manage_messages</code> in App Review. Use <a href="{{ route('pages.diagnostics') }}">🩺 Messages not arriving?</a> to check each step.</p>
@@ -169,6 +213,58 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
 
 @push('scripts')
 <script>
+(() => {
+    const dialog = document.getElementById('bulk-dialog');
+    if (!dialog) return;
+    const $ = id => document.getElementById(id);
+    const picks = [...document.querySelectorAll('.page-pick')];
+    const visible = p => !p.closest('.page-card').hidden;
+    const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+    const selected = () => picks.filter(p => p.checked);
+
+    function refresh() {
+        const n = selected().length;
+        $('bulk-count').textContent = n ? `${plural(n, 'page')} selected` : 'Tick pages to remove them';
+        $('bulk-open').disabled = !n;
+        picks.forEach(p => p.closest('.page-card').classList.toggle('picked', p.checked));
+    }
+    picks.forEach(p => p.addEventListener('change', refresh));
+
+    // Pages hidden by the search are never selected by accident.
+    $('page-search').addEventListener('input', e => {
+        const q = e.target.value.trim().toLowerCase();
+        picks.forEach(p => {
+            const card = p.closest('.page-card');
+            card.hidden = !card.dataset.pageName.includes(q);
+            if (card.hidden) p.checked = false;
+        });
+        refresh();
+    });
+    document.querySelectorAll('[data-select]').forEach(btn => btn.addEventListener('click', () => {
+        picks.forEach(p => {
+            p.checked = visible(p) && (btn.dataset.select === 'all' || (btn.dataset.select === 'empty' && p.dataset.conversations === '0'));
+        });
+        refresh();
+    }));
+
+    $('bulk-open').addEventListener('click', () => {
+        const chosen = selected();
+        const sum = key => chosen.reduce((t, p) => t + Number(p.dataset[key]), 0);
+        const orders = sum('orders');
+        const withOrders = chosen.filter(p => Number(p.dataset.orders) > 0).length;
+        $('bulk-title').textContent = `Remove ${plural(chosen.length, 'page')}?`;
+        $('bulk-names').textContent = chosen.map(p => p.dataset.name).join(', ');
+        $('bulk-conversations').textContent = plural(sum('conversations'), 'conversation');
+        $('bulk-orders-box').hidden = !orders;
+        $('bulk-orders').textContent = `${plural(withOrders, 'selected page')} with ${plural(orders, 'order')}: kept unless you tick this box.`;
+        $('bulk-remove').elements.delete_orders.checked = false;
+        $('bulk-remove').elements.confirm.value = '';
+        dialog.showModal();
+    });
+    document.querySelectorAll('[data-bulk-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
+    refresh();
+})();
+
 document.addEventListener('click', async e => {
     const btn = e.target.closest('[data-copy]');
     if (!btn) return;

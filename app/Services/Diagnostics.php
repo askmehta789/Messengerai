@@ -88,6 +88,9 @@ class Diagnostics
             'page' => ['Messenger', MetaGraph::WEBHOOK_FIELDS, ['messages']],
             'instagram' => ['Instagram', MetaGraph::INSTAGRAM_WEBHOOK_FIELDS, ['messages']],
         ] as $object => [$name, $wanted, $required]) {
+            if ($object === 'instagram' && ! MetaGraph::instagramEnabled()) {
+                continue;
+            }
             $sub = $subs->get($object);
             if (! $sub) {
                 $this->add('Webhooks', self::FAIL, "{$name}: webhook object “".ucfirst($object).'” is set up', 'Not subscribed.',
@@ -167,12 +170,19 @@ class Diagnostics
             $notSubscribed ? count($notSubscribed).' not subscribed: '.implode(', ', $notSubscribed) : 'All pages with a working token',
             $notSubscribed ? 'Click ↻ Re-subscribe on these pages in Pages.' : null);
 
+        if (! MetaGraph::instagramEnabled()) {
+            $this->add('Instagram', self::WARN, 'Instagram is turned off', 'Messenger is not affected.',
+                'To use Instagram: add instagram_basic and instagram_manage_messages to your Meta app, set META_INSTAGRAM=true in .env, run php artisan config:cache, then Connect pages again.');
+
+            return;
+        }
+
         if ($igUnreadable && ! $linked) {
             $this->add('Instagram', self::WARN, 'Instagram accounts can be read', count($igUnreadable).' pages: '.self::list($igUnreadable, 3),
                 'Connect pages again and allow the Instagram permissions (instagram_basic, instagram_manage_messages).');
         }
         $this->add('Instagram', $linked ? self::OK : self::WARN, 'At least one page has an Instagram account linked',
-            $linked ? implode(', ', $linked) : 'None of the '.$total.' pages has an Instagram professional account linked.',
+            $linked ? implode(', ', $linked) : 'None found on the '.($total - count($badToken) - count($unreachable) - count($igUnreadable))." of {$total} pages that could be checked.",
             $linked ? null : 'Link the Instagram Business/Creator account to its Facebook Page (Business Suite → Settings → Instagram accounts), then ↻ Re-subscribe that page.');
         if ($notSaved) {
             $this->add('Instagram', self::FAIL, 'Linked Instagram accounts are saved in the inbox', implode(', ', $notSaved),

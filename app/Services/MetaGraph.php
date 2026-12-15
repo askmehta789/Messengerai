@@ -23,6 +23,10 @@ class MetaGraph
         'pages_manage_metadata',
         'pages_read_engagement',
         'business_management',
+    ];
+
+    /** Extra permissions, requested only when services.meta.instagram is on. */
+    public const INSTAGRAM_SCOPES = [
         'instagram_basic',
         'instagram_manage_messages',
     ];
@@ -57,6 +61,11 @@ class MetaGraph
             ->timeout(20);
     }
 
+    public static function instagramEnabled(): bool
+    {
+        return (bool) config('services.meta.instagram');
+    }
+
     public function loginUrl(string $redirectUri, string $state): string
     {
         $version = config('services.meta.graph_version');
@@ -65,7 +74,7 @@ class MetaGraph
             'client_id' => config('services.meta.app_id'),
             'redirect_uri' => $redirectUri,
             'state' => $state,
-            'scope' => implode(',', self::SCOPES),
+            'scope' => implode(',', self::instagramEnabled() ? [...self::SCOPES, ...self::INSTAGRAM_SCOPES] : self::SCOPES),
             'response_type' => 'code',
         ]);
     }
@@ -94,7 +103,8 @@ class MetaGraph
     {
         $pages = [];
         $params = [
-            'fields' => 'id,name,access_token,picture{url},instagram_business_account{id,username,profile_picture_url}',
+            'fields' => 'id,name,access_token,picture{url}'
+                .(self::instagramEnabled() ? ',instagram_business_account{id,username,profile_picture_url}' : ''),
             'limit' => 100,
             'access_token' => $userToken,
         ];
@@ -127,13 +137,6 @@ class MetaGraph
     {
         $this->call('post', "{$page->page_id}/subscribed_apps", [
             'subscribed_fields' => implode(',', self::WEBHOOK_FIELDS),
-            'access_token' => $page->access_token,
-        ]);
-    }
-
-    public function unsubscribePage(Page $page): void
-    {
-        $this->call('delete', "{$page->page_id}/subscribed_apps", [
             'access_token' => $page->access_token,
         ]);
     }
@@ -176,6 +179,9 @@ class MetaGraph
                 foreach ($chunk as $page) {
                     $pool->as("s{$page->id}")->acceptJson()->timeout(15)
                         ->get($base.$page->page_id.'/subscribed_apps', ['access_token' => $page->access_token]);
+                    if (! self::instagramEnabled()) {
+                        continue;
+                    }
                     $pool->as("i{$page->id}")->acceptJson()->timeout(15)
                         ->get($base.$page->page_id, [
                             'fields' => 'instagram_business_account{id,username,profile_picture_url}',
@@ -186,7 +192,7 @@ class MetaGraph
 
             foreach ($chunk as $page) {
                 $subs = self::poolResult($responses["s{$page->id}"] ?? null);
-                $ig = self::poolResult($responses["i{$page->id}"] ?? null);
+                $ig = self::instagramEnabled() ? self::poolResult($responses["i{$page->id}"] ?? null) : [];
                 $result[$page->id] = [
                     'subscriptions' => $subs instanceof RuntimeException ? $subs : array_map(fn (array $a) => [
                         'id' => (string) ($a['id'] ?? ''),
@@ -199,6 +205,26 @@ class MetaGraph
         }
 
         return $result;
+    }
+
+    /**
+     * Stop webhooks for many pages at once (in parallel). Failures are ignored: the
+     * token may already be invalid, and webhooks of unknown pages are ignored anyway.
+     *
+     * @param  iterable<Page>  $pages
+     */
+    public function unsubscribePages(iterable $pages, int $concurrency = 10): void
+    {
+        $base = 'https://graph.facebook.com/'.config('services.meta.graph_version').'/';
+        foreach (collect($pages)->chunk($concurrency) as $chunk) {
+            Http::pool(function (Pool $pool) use ($chunk, $base) {
+                foreach ($chunk as $page) {
+                    $pool->acceptJson()->timeout(10)->delete(
+                        $base.$page->page_id.'/subscribed_apps?'.http_build_query(['access_token' => $page->access_token])
+                    );
+                }
+            });
+        }
     }
 
     /** Body of a pooled response, or the error as a RuntimeException. */

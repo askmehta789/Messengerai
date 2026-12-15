@@ -86,6 +86,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/pages/diagnostics', [PageController::class, 'diagnostics'])->name('pages.diagnostics');
         Route::patch('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
         Route::post('/pages/{page}/resubscribe', [PageController::class, 'resubscribe'])->name('pages.resubscribe');
+        Route::delete('/pages', [PageController::class, 'bulkDestroy'])->name('pages.bulk-destroy');
         Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');
 
         Route::get('/settings', [SettingsController::class, 'edit'])->name('settings');

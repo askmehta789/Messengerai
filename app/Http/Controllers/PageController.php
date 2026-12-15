@@ -6,6 +6,7 @@ use App\Models\Page;
 use App\Models\WebhookLog;
 use App\Services\Diagnostics;
 use App\Services\MetaGraph;
+use App\Services\PageRemover;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -15,7 +16,7 @@ class PageController extends Controller
     public function index()
     {
         return view('pages', [
-            'pages' => Page::withCount('conversations')->with(['users:id,name', 'group:id,name'])->orderBy('name')->get(),
+            'pages' => Page::withCount(['conversations', 'orders'])->with(['users:id,name', 'group:id,name'])->orderBy('name')->get(),
             'metaReady' => config('services.meta.app_id') && config('services.meta.app_secret'),
             'webhookUrl' => route('webhook.receive'),
             'callbackUrl' => route('pages.callback'),
@@ -74,10 +75,7 @@ class PageController extends Controller
                 'name' => $p['name'],
                 'access_token' => $p['access_token'],
                 'picture_url' => $p['picture'],
-                'ig_account_id' => $ig['id'] ?? null,
-                'ig_username' => $ig['username'] ?? null,
-                'ig_picture_url' => $ig['picture'] ?? null,
-            ]);
+            ] + $this->instagramFields($ig));
             $instagram += $ig ? 1 : 0;
             try {
                 $graph->subscribePage($page);
@@ -89,7 +87,8 @@ class PageController extends Controller
             }
         }
 
-        $redirect = redirect()->route('pages.index')->with('status', "Connected {$connected} page(s) and {$instagram} Instagram account(s).");
+        $redirect = redirect()->route('pages.index')->with('status', "Connected {$connected} page(s)"
+            .(MetaGraph::instagramEnabled() ? " and {$instagram} Instagram account(s)" : '').'.');
 
         return $errors ? $redirect->with('error', implode(' | ', $errors)) : $redirect;
     }
@@ -114,34 +113,67 @@ class PageController extends Controller
     {
         try {
             $graph->subscribePage($page);
-            $ig = $graph->instagramAccount($page);
-            $page->update([
-                'subscribed' => true,
-                'last_error' => null,
-                'ig_account_id' => $ig['id'] ?? null,
-                'ig_username' => $ig['username'] ?? null,
-                'ig_picture_url' => $ig['picture'] ?? null,
-            ]);
+            $ig = MetaGraph::instagramEnabled() ? $graph->instagramAccount($page) : null;
+            $page->update(['subscribed' => true, 'last_error' => null] + $this->instagramFields($ig));
         } catch (RuntimeException $e) {
             $page->update(['subscribed' => false, 'last_error' => $e->getMessage()]);
 
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', $page->ig_account_id
-            ? "{$page->name} and Instagram @{$page->ig_username} are receiving messages."
-            : "{$page->name} is receiving messages. No Instagram account is linked to this page.");
+        return back()->with('status', match (true) {
+            ! MetaGraph::instagramEnabled() => "{$page->name} is receiving messages.",
+            (bool) $page->ig_account_id => "{$page->name} and Instagram @{$page->ig_username} are receiving messages.",
+            default => "{$page->name} is receiving messages. No Instagram account is linked to this page.",
+        });
     }
 
-    public function destroy(Page $page, MetaGraph $graph)
+    public function destroy(Page $page, PageRemover $remover)
     {
-        try {
-            $graph->unsubscribePage($page);
-        } catch (RuntimeException) {
-            // Token may already be invalid; remove locally anyway.
-        }
-        $page->delete();
+        return $this->removed($remover->remove(collect([$page])));
+    }
 
-        return back()->with('status', "Disconnected {$page->name}.");
+    /** Remove many pages at once. Pages with orders are kept unless deleting orders was ticked. */
+    public function bulkDestroy(Request $request, PageRemover $remover)
+    {
+        $data = $request->validate([
+            'pages' => ['required', 'array'],
+            'pages.*' => ['integer'],
+            'confirm' => ['required', 'in:REMOVE'],
+        ], [
+            'pages.required' => 'Tick at least one page to remove.',
+            'confirm.*' => 'Type REMOVE to confirm.',
+        ]);
+
+        return $this->removed($remover->remove(
+            Page::whereIn('id', $data['pages'])->get(),
+            $request->boolean('delete_orders'),
+        ));
+    }
+
+    /** @param array{removed: int, kept: list<string>, hidden_products: int} $result */
+    private function removed(array $result)
+    {
+        $redirect = redirect()->route('pages.index');
+        if ($result['removed']) {
+            $redirect->with('status', "Removed {$result['removed']} page(s)."
+                .($result['hidden_products'] ? " {$result['hidden_products']} product(s) that belonged only to them are now hidden." : ''));
+        }
+        if ($result['kept']) {
+            $redirect->with('error', 'Kept '.count($result['kept']).' page(s) that have orders: '.implode(', ', $result['kept'])
+                .'. To remove them too, select them and tick “Also delete their orders”.');
+        }
+
+        return $redirect;
+    }
+
+    /** Instagram columns to save; nothing while Instagram is off, so a saved link is not wiped. */
+    private function instagramFields(?array $ig): array
+    {
+        return MetaGraph::instagramEnabled() ? [
+            'ig_account_id' => $ig['id'] ?? null,
+            'ig_username' => $ig['username'] ?? null,
+            'ig_picture_url' => $ig['picture'] ?? null,
+        ] : [];
     }
 }
