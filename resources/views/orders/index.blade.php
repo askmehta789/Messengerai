@@ -54,6 +54,13 @@
                 <option value="{{ $key }}" @selected(request('source') === $key)>{{ $key === 'ai' ? '✨ ' : '' }}{{ $label }}</option>
             @endforeach
         </select>
+        <select name="seller" data-autosubmit aria-label="Salesperson">
+            <option value="">All salespeople</option>
+            @foreach ($salespeople as $person)
+                <option value="{{ $person->id }}" @selected((string) request('seller') === (string) $person->id)>👤 {{ $person->name }}</option>
+            @endforeach
+            <option value="none" @selected(request('seller') === 'none')>Unassigned</option>
+        </select>
         @if (request('status'))<input type="hidden" name="status" value="{{ request('status') }}">@endif
         <button class="btn btn-ghost">Apply</button>
     </form>
@@ -150,6 +157,36 @@
         </section>
     </div>
 
+    {{-- Sales per salesperson for the current filters (excl. cancelled & returned). --}}
+    @if ($bySalesperson->isNotEmpty())
+        <section class="card seller-card">
+            <h2>Sales by salesperson <small class="muted">{{ strtolower($ranges[$range] ?? '') }} · click a name to see their orders</small></h2>
+            @php $sellerMax = max(1, (float) $bySalesperson->max('sales')); @endphp
+            <ul class="seller-list">
+                @foreach ($bySalesperson as $row)
+                    @php $sellerKey = $row['id'] ?? 'none'; @endphp
+                    <li>
+                        <a href="{{ route('orders.index', array_merge(request()->except('pg'), ['seller' => $sellerKey])) }}"
+                           @class(['seller-row', 'active' => (string) request('seller') === (string) $sellerKey])>
+                            <span class="seller-name">
+                                @if ($row['id'])
+                                    <span class="avatar avatar-letter order-agent-avatar" style="--h:{{ crc32($row['name']) % 360 }}">{{ mb_strtoupper(mb_substr($row['name'], 0, 1)) }}</span>
+                                @endif
+                                {{ $row['name'] }}
+                            </span>
+                            <span class="seller-bar"><span style="width: {{ round($row['sales'] / $sellerMax * 100) }}%"></span></span>
+                            <span class="seller-orders">{{ number_format($row['orders']) }} {{ Str::plural('order', $row['orders']) }}</span>
+                            <strong class="seller-sales">{{ Order::money($row['sales']) }}</strong>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            @if (request('seller'))
+                <a class="small" href="{{ route('orders.index', request()->except(['seller', 'pg'])) }}">Show all salespeople</a>
+            @endif
+        </section>
+    @endif
+
     {{-- Status tabs --}}
     <nav class="status-tabs">
         <a href="{{ $tab(null) }}" @class(['active' => ! request('status')])>All <span>{{ $statusCounts->sum() }}</span></a>
@@ -184,11 +221,13 @@
                                 @if ($order->page)
                                     <span class="page-chip page-chip-hl" style="--h:{{ crc32($order->page->name) % 360 }}">{{ $order->page->name }}</span>
                                 @endif
-                                @if ($order->user)
-                                    <span class="order-agent" style="--h:{{ crc32($order->user->name) % 360 }}">
-                                        <span class="avatar avatar-letter order-agent-avatar">{{ mb_strtoupper(mb_substr($order->user->name, 0, 1)) }}</span>
-                                        {{ $order->user->name }}
+                                @if ($order->salesperson)
+                                    <span class="order-agent" style="--h:{{ crc32($order->salesperson->name) % 360 }}" title="Salesperson">
+                                        <span class="avatar avatar-letter order-agent-avatar">{{ mb_strtoupper(mb_substr($order->salesperson->name, 0, 1)) }}</span>
+                                        {{ $order->salesperson->name }}
                                     </span>
+                                @else
+                                    <span class="order-agent order-agent-none" title="No salesperson: set one on the order">👤 Unassigned</span>
                                 @endif
                             </div>
                         </td>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Conversation;
 use App\Models\Order;
+use App\Models\Page;
 use App\Models\Product;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -66,6 +67,14 @@ class OrderService
                 'discount' => (float) ($data['discount'] ?? 0),
                 'notes' => $data['notes'] ?? null,
             ]);
+            // New orders: credited to whoever made them, or (AI orders) to the page's only agent.
+            if (! $order->exists && ! $order->salesperson_id) {
+                $agents = $order->user_id ? [] : Page::agentIdsFor($pageId);
+                $order->salesperson_id = $order->user_id ?: (count($agents) === 1 ? $agents[0] : null);
+            }
+            if (array_key_exists('salesperson_id', $data)) {
+                $order->salesperson_id = $data['salesperson_id'] ?: null;
+            }
             if (! $order->exists || $order->status !== $status) {
                 $order->status = $status;
                 $order->status_changed_at = now();

@@ -70,6 +70,20 @@
                         @endforeach
                     </select>
                 </label>
+                @if ($order->exists)
+                    <label>Salesperson
+                        @if (auth()->user()->isAdmin())
+                            <select name="salesperson_id">
+                                <option value="">Unassigned</option>
+                                @foreach ($salespeople as $person)
+                                    <option value="{{ $person->id }}" @selected((string) old('salesperson_id', $order->salesperson_id) === (string) $person->id)>{{ $person->name }}</option>
+                                @endforeach
+                            </select>
+                        @else
+                            <input value="{{ $order->salesperson?->name ?? 'Unassigned' }}" disabled>
+                        @endif
+                    </label>
+                @endif
                 <label>Status
                     <select name="status">
                         @foreach (Order::STATUSES as $key => $label)

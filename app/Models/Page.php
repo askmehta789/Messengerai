@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Page extends Model
 {
@@ -40,6 +41,28 @@ class Page extends Model
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class);
+    }
+
+    /**
+     * Active agents who handle a page: given access directly or through its sales group.
+     * Used to credit AI-taken orders to the page's salesperson.
+     *
+     * @return list<int>
+     */
+    public static function agentIdsFor(int $pageId): array
+    {
+        $groupId = DB::table('pages')->where('id', $pageId)->value('group_id');
+
+        return DB::table('users')
+            ->where('role', 'agent')
+            ->where('active', true)
+            ->where(fn ($q) => $q
+                ->whereIn('id', DB::table('page_user')->where('page_id', $pageId)->select('user_id'))
+                ->when($groupId, fn ($q2) => $q2->orWhereIn('id', DB::table('group_user')->where('group_id', $groupId)->select('user_id'))))
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
     }
 
     public function orders(): HasMany

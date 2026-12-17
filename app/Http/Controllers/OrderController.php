@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Page;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\OrderService;
 use App\Services\ReplySender;
 use App\Services\XlsxWriter;
@@ -52,7 +53,7 @@ class OrderController extends Controller
         ];
 
         $orders = $this->filtered($request, $from, $to)
-            ->with(['items', 'page:id,name', 'user:id,name'])
+            ->with(['items', 'page:id,name', 'user:id,name', 'salesperson:id,name'])
             ->latest('id')
             ->paginate(50, ['*'], 'pg') // "page" is the Facebook page filter
             ->withQueryString();
@@ -71,6 +72,8 @@ class OrderController extends Controller
             'statusCounts' => $statusCounts,
             'chart' => $this->chart($request),
             'topProducts' => $topProducts,
+            'bySalesperson' => $this->bySalesperson($counted),
+            'salespeople' => $this->salespeopleFor($user),
             'pages' => Page::visibleTo($user)->orderBy('name')->get(['id', 'name']),
             'ranges' => self::RANGES,
             'from' => $from,
@@ -78,12 +81,53 @@ class OrderController extends Controller
         ]);
     }
 
-    /** Orders and sales per day for the last 14 days (page filter only). */
+    /** Orders and sales per salesperson in the current filters, biggest first. */
+    private function bySalesperson(Builder $counted)
+    {
+        $rows = (clone $counted)->reorder()
+            ->selectRaw('salesperson_id, count(*) as orders, sum(total) as sales')
+            ->groupBy('salesperson_id')
+            ->get();
+        $names = User::whereIn('id', $rows->pluck('salesperson_id')->filter())->pluck('name', 'id');
+
+        return $rows->map(fn ($r) => [
+            'id' => $r->salesperson_id,
+            'name' => $r->salesperson_id ? ($names[$r->salesperson_id] ?? 'Removed user') : 'Unassigned',
+            'orders' => (int) $r->orders,
+            'sales' => (float) $r->sales,
+        ])->sortByDesc('sales')->values();
+    }
+
+    /** People to pick in the salesperson filter: agents (for admins) plus anyone credited on a visible order. */
+    private function salespeopleFor(User $user)
+    {
+        $credited = Order::visibleTo($user)->whereNotNull('salesperson_id')->distinct()->pluck('salesperson_id');
+
+        return User::query()
+            ->where(fn ($q) => $q->whereIn('id', $credited)
+                ->when($user->isAdmin(), fn ($q2) => $q2->orWhere(fn ($a) => $a->where('role', 'agent')->where('active', true))))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /** ?seller=12 for one salesperson, ?seller=none for orders without one. */
+    private function salespersonFilter(Builder $query, Request $request): void
+    {
+        $seller = (string) $request->query('seller', '');
+        if ($seller === 'none') {
+            $query->whereNull('salesperson_id');
+        } elseif (ctype_digit($seller)) {
+            $query->where('salesperson_id', (int) $seller);
+        }
+    }
+
+    /** Orders and sales per day for the last 14 days (page and salesperson filters only). */
     private function chart(Request $request): array
     {
         $start = now()->startOfDay()->subDays(13);
         $rows = Order::visibleTo($request->user())
             ->when($request->filled('page'), fn ($q) => $q->where('page_id', $request->integer('page')))
+            ->tap(fn ($q) => $this->salespersonFilter($q, $request))
             ->where('created_at', '>=', $start)
             ->whereIn('status', Order::COUNTED)
             ->get(['created_at', 'total'])
@@ -111,12 +155,12 @@ class OrderController extends Controller
     {
         [$from, $to] = $this->range($request);
         $orders = $this->filtered($request, $from, $to)
-            ->with(['items', 'page:id,name', 'user:id,name'])
+            ->with(['items', 'page:id,name', 'user:id,name', 'salesperson:id,name'])
             ->oldest('id')
             ->lazy(200);
 
         $headers = ['Order no.', 'Date', 'Status', 'Page', 'Customer', 'Phone', 'Address', 'City',
-            'Items', 'Quantity', 'Subtotal', 'Delivery', 'Discount', 'Total', 'Payment', 'Source', 'Created by', 'Notes'];
+            'Items', 'Quantity', 'Subtotal', 'Delivery', 'Discount', 'Total', 'Payment', 'Source', 'Salesperson', 'Created by', 'Notes'];
 
         $rows = (function () use ($orders) {
             foreach ($orders as $o) {
@@ -137,6 +181,7 @@ class OrderController extends Controller
                     (float) $o->total,
                     Order::PAYMENT_METHODS[$o->payment_method] ?? $o->payment_method,
                     Order::SOURCES[$o->source] ?? $o->source,
+                    $o->salesperson?->name ?? 'Unassigned',
                     $o->user?->name ?? ($o->source === 'ai' ? 'AI' : ''),
                     $o->notes,
                 ];
@@ -161,7 +206,7 @@ class OrderController extends Controller
 
         $file = tempnam(sys_get_temp_dir(), 'orders');
         $xlsx->write($file, 'Orders', $headers, $rows,
-            [0 => 12, 1 => 16, 2 => 11, 3 => 18, 4 => 22, 5 => 15, 6 => 34, 7 => 14, 8 => 34, 9 => 9, 10 => 12, 11 => 11, 12 => 11, 13 => 12, 14 => 16, 15 => 9, 16 => 14, 17 => 30],
+            [0 => 12, 1 => 16, 2 => 11, 3 => 18, 4 => 22, 5 => 15, 6 => 34, 7 => 14, 8 => 34, 9 => 9, 10 => 12, 11 => 11, 12 => 11, 13 => 12, 14 => 16, 15 => 9, 16 => 18, 17 => 14, 18 => 30],
             [10, 11, 12, 13]);
 
         return response()->download($file, $name.'.xlsx', [
@@ -198,7 +243,8 @@ class OrderController extends Controller
         Gate::authorize('access-order', $order);
 
         return view('orders.form', [
-            'order' => $order->load(['items', 'conversation', 'user']),
+            'order' => $order->load(['items', 'conversation', 'user', 'salesperson']),
+            'salespeople' => $request->user()->isAdmin() ? $this->salespeopleFor($request->user()) : collect(),
             'pages' => Page::visibleTo($request->user())->orderBy('name')->get(['id', 'name']),
             'products' => $this->productsFor($request),
         ]);
@@ -207,7 +253,11 @@ class OrderController extends Controller
     public function update(Request $request, Order $order, OrderService $service)
     {
         Gate::authorize('access-order', $order);
-        $data = $request->validate(OrderService::rules(), OrderService::messages());
+        $rules = OrderService::rules();
+        if ($request->user()->isAdmin()) {
+            $rules['salesperson_id'] = ['sometimes', 'nullable', 'integer', Rule::exists('users', 'id')];
+        }
+        $data = $request->validate($rules, OrderService::messages());
         $service->save($order, $data, $order->page_id);
 
         return redirect()->route('orders.edit', $order)->with('status', 'Order saved.');
@@ -288,6 +338,7 @@ class OrderController extends Controller
     {
         return Order::visibleTo($request->user())
             ->when($request->filled('page'), fn ($q) => $q->where('page_id', $request->integer('page')))
+            ->tap(fn ($q) => $this->salespersonFilter($q, $request))
             ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
             ->when($to, fn ($q) => $q->where('created_at', '<=', $to));
     }

@@ -34,7 +34,7 @@ class Order extends Model
     protected $fillable = [
         'number', 'page_id', 'conversation_id', 'customer_name', 'phone', 'address', 'city',
         'payment_method', 'status', 'subtotal', 'delivery_charge', 'discount', 'total',
-        'notes', 'source', 'user_id', 'status_changed_at',
+        'notes', 'source', 'user_id', 'salesperson_id', 'status_changed_at',
     ];
 
     protected $attributes = [
@@ -73,6 +73,11 @@ class Order extends Model
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class);
+    }
+
+    public function salesperson(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'salesperson_id');
     }
 
     public function user(): BelongsTo
