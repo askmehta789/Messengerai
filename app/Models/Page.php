@@ -44,25 +44,24 @@ class Page extends Model
     }
 
     /**
-     * Active agents who handle a page: given access directly or through its sales group.
-     * Used to credit AI-taken orders to the page's salesperson.
-     *
-     * @return list<int>
+     * The salesperson for a page's orders: the one active member of the page's sales group.
+     * Null when the page has no group, or its group has no one or several active members.
      */
-    public static function agentIdsFor(int $pageId): array
+    public static function salespersonFor(int $pageId): ?int
     {
         $groupId = DB::table('pages')->where('id', $pageId)->value('group_id');
+        if (! $groupId) {
+            return null;
+        }
 
-        return DB::table('users')
-            ->where('role', 'agent')
-            ->where('active', true)
-            ->where(fn ($q) => $q
-                ->whereIn('id', DB::table('page_user')->where('page_id', $pageId)->select('user_id'))
-                ->when($groupId, fn ($q2) => $q2->orWhereIn('id', DB::table('group_user')->where('group_id', $groupId)->select('user_id'))))
-            ->orderBy('id')
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
+        $members = DB::table('group_user')
+            ->join('users', 'users.id', '=', 'group_user.user_id')
+            ->where('group_user.group_id', $groupId)
+            ->where('users.active', true)
+            ->limit(2)
+            ->pluck('users.id');
+
+        return $members->count() === 1 ? (int) $members->first() : null;
     }
 
     public function orders(): HasMany

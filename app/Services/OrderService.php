@@ -67,10 +67,9 @@ class OrderService
                 'discount' => (float) ($data['discount'] ?? 0),
                 'notes' => $data['notes'] ?? null,
             ]);
-            // New orders: credited to whoever made them, or (AI orders) to the page's only agent.
+            // New orders: credited to the person in the page's sales group, else to whoever made the order.
             if (! $order->exists && ! $order->salesperson_id) {
-                $agents = $order->user_id ? [] : Page::agentIdsFor($pageId);
-                $order->salesperson_id = $order->user_id ?: (count($agents) === 1 ? $agents[0] : null);
+                $order->salesperson_id = Page::salespersonFor($pageId) ?? $order->user_id;
             }
             if (array_key_exists('salesperson_id', $data)) {
                 $order->salesperson_id = $data['salesperson_id'] ?: null;
