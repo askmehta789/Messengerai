@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Product;
 use App\Models\Setting;
 use RuntimeException;
+use Throwable;
 
 /** Builds the prompt for a conversation and asks the configured AI provider for a reply. */
 class AiResponder
@@ -73,11 +74,58 @@ class AiResponder
             throw new RuntimeException('Nothing to reply to: the last message is not from the customer.');
         }
 
-        return ($provider ?? self::provider())->reply(
-            $this->systemPrompt($conversation),
-            $this->contextPrompt($conversation),
-            $messages,
-        );
+        return $this->ask($conversation, $messages, $provider);
+    }
+
+    /** Ask the AI, and once more if it mixed Latin letters into Nepali words ("हajur"). */
+    private function ask(Conversation $conversation, array $messages, ?AiProvider $provider): AiResult
+    {
+        $provider ??= self::provider();
+        $system = $this->systemPrompt($conversation);
+        $context = $this->contextPrompt($conversation);
+
+        $result = $provider->reply($system, $context, $messages);
+        if ($result->refused || ! self::mixesScripts(self::clean($result->text))) {
+            return $result;
+        }
+
+        try {
+            $again = $provider->reply($system, $context, [
+                ...$messages,
+                ['role' => 'assistant', 'content' => $result->text],
+                ['role' => 'user', 'content' => '(Automatic note, not written by the customer: your message mixes Latin and Devanagari letters inside one word. '
+                    .'Write exactly the same message again with every word in one script only, and keep all [..] markers unchanged. Answer with the message only.)'],
+            ]);
+        } catch (Throwable) {
+            return $result; // A small spelling mistake is better than no answer.
+        }
+
+        // Never lose an order, photo or handoff marker for the sake of spelling.
+        return ! $again->refused && self::clean($again->text) !== '' && ! self::mixesScripts(self::clean($again->text))
+            && self::markers($again->text) === self::markers($result->text) ? $again : $result;
+    }
+
+    /**
+     * Whether Latin letters stand inside a Devanagari word. A Nepali ending on an English word
+     * ("Kitको") is normal and does not count.
+     */
+    public static function mixesScripts(string $text): bool
+    {
+        return preg_match('/[\x{0900}-\x{0963}\x{0971}-\x{097F}][a-z]|[a-z][\x{0900}-\x{0903}\x{093A}-\x{093C}\x{093E}-\x{094F}\x{0955}-\x{0957}\x{0962}\x{0963}]/iu', $text) === 1;
+    }
+
+    /** @return list<string> the special [..] markers in a reply, with their content */
+    private static function markers(string $text): array
+    {
+        preg_match_all('/\[(?:HANDOFF|NO_FOLLOWUP|SEND_MEDIA:\s*\d+\s*|(?:ORDER|CHECKOUT_FORM):\s*\{.*\}\s*)\]/s', $text, $m);
+
+        return $m[0];
+    }
+
+    /** Whether the customer sent just a phone number (Latin or Nepali digits), so that someone should call. */
+    public static function isPhoneNumber(?string $text): bool
+    {
+        return ! preg_match('/\p{L}/u', (string) $text) && preg_match_all('/\p{Nd}/u', (string) $text) >= 9;
     }
 
     /**
@@ -93,20 +141,22 @@ class AiResponder
 
         $skip = self::NO_FOLLOWUP;
         $wish = trim((string) Setting::get('followup_message'));
+        // A phone number, photo or emoji says nothing about the customer's language.
+        $wrote = $conversation->messages()->where('direction', 'in')->latest('id')->limit(self::HISTORY)->pluck('text')
+            ->contains(fn ($text) => preg_match('/\p{L}/u', (string) $text) === 1);
+        $language = $wrote
+            ? 'the language and script the customer used'
+            : 'the language and script of your own last message, because the customer has not written any words yet';
         $messages[] = ['role' => 'user', 'content' => <<<TEXT
             (Automatic note, not written by the customer: the customer read your last message but has not answered.
-            Write one short, friendly follow-up of 1-2 sentences in the language and script the customer used.
+            Write one short, friendly follow-up of 1-2 sentences in {$language}.
             Refer to what they asked about and make it easy to answer, for example with one simple question.
             Do not repeat your last message, do not pressure them, do not say that you can see they read it, and use none of the special [..] markers.
-            Style example from the business: "{$wish}"
+            Example from the business, for the tone only (do not copy its words or its language): "{$wish}"
             If a follow-up would be unwelcome or pointless, because the customer said no, said goodbye, complained, already ordered, or only thanked you, answer with exactly {$skip})
             TEXT];
 
-        $result = ($provider ?? self::provider())->reply(
-            $this->systemPrompt($conversation),
-            $this->contextPrompt($conversation),
-            $messages,
-        );
+        $result = $this->ask($conversation, $messages, $provider);
 
         return $result->refused || str_contains($result->text, $skip) || str_contains($result->text, self::HANDOFF)
             || self::clean($result->text) === '' ? null : $result;
@@ -134,7 +184,7 @@ class AiResponder
 
         How to reply:
         - Write like a friendly, helpful shop assistant in a chat app: short, natural messages (usually 1-3 sentences). No markdown, no headings, no bullet symbols like "*" or "#".
-        - Reply in the same language and script the customer uses. If they write Nepali in Roman letters (e.g. "kati ho?"), reply in Romanized Nepali; if they write in Devanagari, reply in Devanagari; if English, reply in English.
+        - Reply in the same language and script the customer uses. If they write Nepali in Roman letters (e.g. "kati ho?"), reply in Romanized Nepali; if they write in Devanagari, reply in Devanagari; if English, reply in English. Never mix Latin and Devanagari letters inside one word: write "हजुर" or "hajur".
         - Use only the business information below for prices, offers, stock, delivery and policies. Never invent prices, discounts, phone numbers or promises.
         - If the customer asks something the information below does not answer, asks to talk to a person, wants to complain, or is placing a complicated order, reply politely that a team member will help them, and put {$handoff} at the very end of your message.
         - When the customer shows buying interest, guide them to the next step described in the business information (for example asking for their phone number or address).
@@ -290,7 +340,7 @@ class AiResponder
     /** Strip the handoff marker and any stray markdown the model added. */
     public static function clean(string $text): string
     {
-        $text = str_replace(self::HANDOFF, '', $text);
+        $text = str_replace([self::HANDOFF, 'हajur'], ['', 'हजुर'], $text);
         $text = preg_replace('/\[SEND_MEDIA:\s*\d+\s*\]/i', '', $text);
         $text = preg_replace('/\[ORDER:\s*\{.*\}\s*\]/s', '', $text);
         $text = preg_replace('/\[CHECKOUT_FORM:\s*\{.*\}\s*\]/s', '', $text);

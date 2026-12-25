@@ -64,6 +64,11 @@ class GenerateAiReply implements ShouldQueue
                 return;
             }
 
+            // What the customer wrote since our last message, before our answer is added.
+            $answered = (int) $conversation->messages()->where('direction', 'out')->where('sender_type', '!=', 'automatic')->max('id');
+            $sentNumber = $conversation->messages()->where('direction', 'in')->where('id', '>', $answered)->pluck('text')
+                ->contains(fn ($text) => AiResponder::isPhoneNumber($text));
+
             $result = $responder->reply($conversation);
             $handoff = $result->refused || $result->text === '' || str_contains($result->text, AiResponder::HANDOFF);
             $text = AiResponder::clean($result->text);
@@ -74,8 +79,13 @@ class GenerateAiReply implements ShouldQueue
             $sender->send($conversation, $text, 'ai', null, $result);
 
             // The customer confirmed an order: save it as a pending order for the team to check.
-            if ($payload = AiResponder::orderRequest($result->text)) {
-                app(OrderService::class)->fromAi($conversation, $payload);
+            $order = ($payload = AiResponder::orderRequest($result->text))
+                ? app(OrderService::class)->fromAi($conversation, $payload)
+                : null;
+
+            // Only a phone number: someone should call. The AI stays on to collect the rest.
+            if ($sentNumber && ! $order) {
+                $conversation->update(['needs_human' => true]);
             }
 
             // The customer is ready to buy: send them a link to fill in their own delivery details.
