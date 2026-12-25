@@ -112,7 +112,9 @@ class MessengerWebhook
         }
         $message = $event['message'] ?? null;
         if ($message['is_deleted'] ?? false) {
-            return; // Instagram "unsend"; keep what we have.
+            $this->unsent($page, (string) ($message['mid'] ?? ''));
+
+            return;
         }
         $isEcho = (bool) ($message['is_echo'] ?? false);
 
@@ -168,6 +170,22 @@ class MessengerWebhook
             : $newest->mid !== null && $newest->mid === ($event['read']['mid'] ?? null);
         if ($read) {
             $conversation->update(['read_at' => now()]);
+        }
+    }
+
+    /** The sender took a message back: remove its content here as well. */
+    private function unsent(Page $page, string $mid): void
+    {
+        $message = $mid === '' ? null : Message::where('mid', $mid)
+            ->whereIn('conversation_id', Conversation::where('page_id', $page->id)->select('id'))->first();
+        if (! $message) {
+            return;
+        }
+
+        $message->update(['text' => Message::UNSENT, 'attachments' => null]);
+        // The chat list and the search use a copy of the newest message.
+        if ($message->conversation->messages()->max('id') === $message->id) {
+            $message->conversation->update(['last_message_text' => Message::UNSENT]);
         }
     }
 

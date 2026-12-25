@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Message extends Model
 {
+    /** Shown in place of a message its sender took back. */
+    public const UNSENT = '🚫 Message unsent';
+
     protected $fillable = [
         'conversation_id', 'mid', 'direction', 'sender_type', 'text', 'attachments',
         'user_id', 'status', 'error', 'ai_provider', 'ai_model', 'input_tokens',
