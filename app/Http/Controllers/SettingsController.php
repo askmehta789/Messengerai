@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Comment;
 use App\Models\Message;
 use App\Models\Setting;
 use App\Services\Ai\AiResponder;
@@ -15,12 +16,21 @@ class SettingsController extends Controller
     {
         $key = (string) Setting::get('ai_api_key');
 
-        $usage = Message::where('sender_type', 'ai')
-            ->where('status', 'sent')
-            ->where('created_at', '>=', now()->subDays(30))
-            ->selectRaw('ai_model, count(*) as replies, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens')
+        // Chat replies and comment replies, added up per model.
+        $usage = collect([Message::query(), Comment::query()])
+            ->flatMap(fn ($query) => $query->where('sender_type', 'ai')
+                ->where('status', 'sent')
+                ->where('created_at', '>=', now()->subDays(30))
+                ->selectRaw('ai_model, count(*) as replies, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens')
+                ->groupBy('ai_model')
+                ->toBase()->get())
             ->groupBy('ai_model')
-            ->get();
+            ->map(fn ($rows, $model) => (object) [
+                'ai_model' => $model,
+                'replies' => $rows->sum('replies'),
+                'input_tokens' => $rows->sum('input_tokens'),
+                'output_tokens' => $rows->sum('output_tokens'),
+            ])->values();
 
         return view('settings', [
             'settings' => collect(array_keys(Setting::DEFAULTS))
@@ -51,6 +61,8 @@ class SettingsController extends Controller
             'ai_schedule_end' => ['required', 'date_format:H:i'],
             'followup_after_minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'followup_message' => ['required', 'string', 'max:1000'],
+            'comments_private_notice' => ['sometimes', 'required', 'string', 'max:100'],
+            'comments_ai_instructions' => ['nullable', 'string', 'max:5000'],
         ]);
 
         $scheduleDays = $data['ai_schedule_days'] ?? [];
@@ -68,6 +80,8 @@ class SettingsController extends Controller
         Setting::put('ai_schedule_days', implode(',', $scheduleDays));
         Setting::put('followup_enabled', $request->boolean('followup_enabled') ? '1' : '0');
         Setting::put('checkout_form_enabled', $request->boolean('checkout_form_enabled') ? '1' : '0');
+        Setting::put('comments_ai_enabled', $request->boolean('comments_ai_enabled') ? '1' : '0');
+        Setting::put('comments_private_reply', $request->boolean('comments_private_reply') ? '1' : '0');
         if ($request->boolean('remove_key')) {
             Setting::put('ai_api_key', '');
         }

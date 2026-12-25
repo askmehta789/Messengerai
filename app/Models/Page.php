@@ -79,6 +79,20 @@ class Page extends Model
         return $this->hasMany(Product::class);
     }
 
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    /** Whether the AI is on for this page right now: master switch, schedule, sales group and page. */
+    public function aiAllowed(): bool
+    {
+        return $this->ai_enabled
+            && Setting::get('ai_master_enabled') === '1'
+            && Setting::aiScheduleAllowsNow()
+            && (! $this->group || $this->group->ai_enabled);
+    }
+
     /** Pages a user may see. */
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {

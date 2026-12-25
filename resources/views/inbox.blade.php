@@ -13,7 +13,7 @@
             <span class="ch-icon ch-instagram"></span> Instagram <span class="count" data-stat="unread_instagram" hidden></span>
         </button>
         <span class="channel disabled" title="Coming soon"><span class="ch-icon ch-whatsapp"></span> WhatsApp <em>Soon</em></span>
-        <span class="channel disabled" title="Coming soon">Comments <em>Soon</em></span>
+        <a class="channel" href="{{ route('comments.index') }}">Comments</a>
     </nav>
 
     <div class="stats">

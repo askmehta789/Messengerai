@@ -178,11 +178,11 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
             <dd>@if ($verifyToken)<button type="button" class="btn btn-ghost btn-sm copy" data-copy="{{ $verifyToken }}">Copy</button>@endif</dd>
 
             <dt>Webhook fields: Page <br><small class="muted">Webhooks → object “Page”</small></dt>
-            <dd><code>{{ implode(', ', \App\Services\MetaGraph::WEBHOOK_FIELDS) }}</code></dd>
+            <dd><code>{{ implode(', ', \App\Services\MetaGraph::pageWebhookFields()) }}</code></dd>
             <dd></dd>
 
             <dt>Webhook fields: Instagram <br><small class="muted">Instagram settings → Webhooks, same callback URL</small></dt>
-            <dd><code>{{ implode(', ', \App\Services\MetaGraph::INSTAGRAM_WEBHOOK_FIELDS) }}</code></dd>
+            <dd><code>{{ implode(', ', \App\Services\MetaGraph::instagramWebhookFields()) }}</code></dd>
             <dd></dd>
 
             <dt>OAuth redirect URI <br><small class="muted">Facebook Login → Settings</small></dt>
@@ -207,6 +207,18 @@ To order, ask for name, phone number and full address.">{{ $page->ai_instruction
             <li>Back here, click <strong>Connect pages</strong> again and allow the Instagram permissions, or <strong>↻ Re-subscribe</strong> on the page. The page card then shows the Instagram account as <strong>Connected</strong>.</li>
         </ol>
         <p class="muted small">For customers' messages (not only people with a role on the app) Meta must approve <code>instagram_basic</code> and <code>instagram_manage_messages</code> in App Review. Use <a href="{{ route('pages.diagnostics') }}">🩺 Messages not arriving?</a> to check each step.</p>
+    </div>
+
+    <div class="card setup" id="comments-setup">
+        <h2><span class="card-icon">💬</span> Connect comments <small class="muted">{{ \App\Services\MetaGraph::commentsEnabled() ? 'turned on' : 'turned off' }}</small></h2>
+        <ol>
+            <li>In the Meta app dashboard, add <code>pages_read_user_content</code> and <code>pages_manage_engagement</code> (and <code>instagram_manage_comments</code> if you use Instagram).</li>
+            <li>In the webhook settings, subscribe the <strong>Page</strong> object to <code>feed</code>, and the <strong>Instagram</strong> object to <code>comments</code>.</li>
+            <li>Only then set <code>META_COMMENTS=true</code> in <code>.env</code> and run <code>php artisan config:cache</code>. Turning it on earlier makes Facebook block the login with “Invalid Scopes”.</li>
+            <li>Back here, click <strong>Connect pages</strong> again and allow the new permissions for every page.</li>
+            <li>To let the AI answer comments, turn it on in <a href="{{ route('settings') }}">AI settings</a>.</li>
+        </ol>
+        <p class="muted small">For comments by customers Meta must approve these permissions in App Review. Only comments written after the setup appear here.</p>
     </div>
 </main>
 @endsection

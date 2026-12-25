@@ -36,6 +36,9 @@ return [
         // Turn on only after instagram_basic and instagram_manage_messages are added to the
         // Meta app: Facebook blocks the whole page login when asked for unknown permissions.
         'instagram' => (bool) env('META_INSTAGRAM', false),
+        // Same for comments: needs pages_read_user_content and pages_manage_engagement
+        // (plus instagram_manage_comments when Instagram is on).
+        'comments' => (bool) env('META_COMMENTS', false),
     ],
 
     'slack' => [

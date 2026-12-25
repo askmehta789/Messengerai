@@ -31,6 +31,10 @@ class Setting extends Model
         'followup_after_minutes' => '60',
         'followup_message' => "Hi! Just checking in \u{1F60A} let us know if you still have questions or want to place your order.",
         'checkout_form_enabled' => '0',
+        'comments_ai_enabled' => '0',
+        'comments_private_reply' => '1',
+        'comments_private_notice' => "\u{1F4E9} Please check your inbox.",
+        'comments_ai_instructions' => '',
     ];
 
     protected $primaryKey = 'key';

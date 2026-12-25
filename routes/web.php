@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\InboxController;
@@ -58,6 +59,18 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/orders', [OrderController::class, 'storeFromConversation']);
             Route::patch('/', [InboxController::class, 'update']);
         });
+
+    // Comments: everyone, limited to their pages (deleting is admin-only).
+    Route::get('/comments', [CommentController::class, 'index'])->name('comments.index');
+    Route::get('/comments/poll', [CommentController::class, 'poll'])->name('comments.poll');
+    Route::middleware('can:access-comment,comment')->prefix('/comments/{comment}')->name('comments.')->group(function () {
+        Route::post('/reply', [CommentController::class, 'reply'])->name('reply');
+        Route::post('/private', [CommentController::class, 'privateReply'])->name('private');
+        Route::post('/suggest', [CommentController::class, 'suggest'])->name('suggest');
+        Route::post('/hide', [CommentController::class, 'hide'])->name('hide');
+        Route::post('/status', [CommentController::class, 'status'])->name('status');
+        Route::delete('/', [CommentController::class, 'destroy'])->name('destroy');
+    });
 
     // Orders: everyone, limited to their pages (deleting is admin-only).
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');

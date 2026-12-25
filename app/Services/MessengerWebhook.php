@@ -23,7 +23,7 @@ class MessengerWebhook
     /** Conversations that received a new customer message in this request. */
     private array $needsReply = [];
 
-    public function __construct(private MetaGraph $graph) {}
+    public function __construct(private MetaGraph $graph, private CommentWebhook $comments) {}
 
     /**
      * Process a webhook. Returns a summary for the Diagnostics screen: per entry,
@@ -48,7 +48,9 @@ class MessengerWebhook
             $page = $id === '' ? null : Page::where($channel === 'instagram' ? 'ig_account_id' : 'page_id', $id)->first();
             $events = array_map([self::class, 'kind'], $entry['messaging'] ?? []);
             if (! isset($entry['messaging']) && isset($entry['changes'])) {
-                $events = array_map(fn ($c) => 'change:'.($c['field'] ?? '?'), $entry['changes']);
+                $events = array_map(fn ($c) => CommentWebhook::isComment($c)
+                    ? 'comment:'.($c['value']['verb'] ?? 'add')
+                    : 'change:'.($c['field'] ?? '?'), $entry['changes']);
             }
             $summary[] = ['id' => $id, 'page' => $page?->name, 'events' => $events];
 
@@ -57,6 +59,11 @@ class MessengerWebhook
             }
             foreach ($entry['messaging'] ?? [] as $event) {
                 $this->event($page, $channel, $event);
+            }
+            foreach (MetaGraph::commentsEnabled() ? ($entry['changes'] ?? []) : [] as $change) {
+                if (CommentWebhook::isComment($change)) {
+                    $this->comments->handle($page, $payload['object'], $change, isset($entry['time']) ? (int) $entry['time'] : null);
+                }
             }
         }
 

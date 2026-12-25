@@ -89,6 +89,25 @@ If the customer asks the price, tell the price and ask if they want to order.">{
         </div>
 
         <div class="card">
+            <h2><span class="card-icon">💬</span> Comments</h2>
+            <label class="check" style="margin-bottom:14px">
+                <input type="checkbox" name="comments_ai_enabled" value="1" @checked($settings['comments_ai_enabled'] === '1')>
+                Let the AI answer comments on Facebook and Instagram posts publicly
+            </label>
+            <label class="check" style="margin-bottom:14px">
+                <input type="checkbox" name="comments_private_reply" value="1" @checked($settings['comments_private_reply'] === '1')>
+                Also send the customer a private message to take the order
+            </label>
+            <label>Added to the public reply when the private message was sent
+                <input name="comments_private_notice" value="{{ $settings['comments_private_notice'] }}" maxlength="100" required>
+            </label>
+            <label>Extra rules for comments <small class="muted">(optional)</small>
+                <textarea name="comments_ai_instructions" rows="3" placeholder="Example: Never write the price publicly, say it in the private message.">{{ $settings['comments_ai_instructions'] }}</textarea>
+            </label>
+            <p class="muted" style="margin:10px 0 0">Every answered comment is one AI call. The AI follows the same master switch, schedule, page and group switches as chats, stops once a person answers, and passes complaints to your team.</p>
+        </div>
+
+        <div class="card">
             <h2><span class="card-icon">🕒</span> Schedule</h2>
             <label class="check" style="margin-bottom:14px">
                 <input type="checkbox" name="ai_schedule_enabled" value="1" @checked($settings['ai_schedule_enabled'] === '1')>

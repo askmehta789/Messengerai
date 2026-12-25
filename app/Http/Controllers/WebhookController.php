@@ -50,6 +50,12 @@ class WebhookController extends Controller
         try {
             $summary = $webhook->handle($payload);
             $matched = collect($summary)->contains(fn ($e) => $e['page'] !== null);
+            // The page feed also reports every like, share and post: acknowledge those without
+            // logging, or they would push the useful entries out of the log.
+            $events = collect($summary)->pluck('events')->flatten();
+            if ($events->isNotEmpty() && $events->every(fn ($e) => $e === 'change:feed')) {
+                return response('EVENT_RECEIVED', 200);
+            }
             WebhookLog::record($object, $matched ? 'processed' : 'ignored', $summary,
                 $matched ? null : ($summary === [] ? 'Not a Page or Instagram messaging event.' : 'No connected page matches this account id.'));
         } catch (\Throwable $e) {

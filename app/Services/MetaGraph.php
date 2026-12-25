@@ -41,7 +41,17 @@ class MetaGraph
     /** Instagram rejects text messages longer than 1000 bytes (UTF-8). */
     public const MAX_TEXT_INSTAGRAM_BYTES = 1000;
 
-    /** Webhook fields each connected page is subscribed to. */
+    /** Extra permissions for comments, requested only when services.meta.comments is on. */
+    public const COMMENT_SCOPES = [
+        'pages_read_user_content',
+        'pages_manage_engagement',
+    ];
+
+    public const INSTAGRAM_COMMENT_SCOPES = [
+        'instagram_manage_comments',
+    ];
+
+    /** Webhook fields each connected page is subscribed to for messages; see pageWebhookFields(). */
     public const WEBHOOK_FIELDS = [
         'messages',
         'messaging_postbacks',
@@ -66,6 +76,34 @@ class MetaGraph
         return (bool) config('services.meta.instagram');
     }
 
+    public static function commentsEnabled(): bool
+    {
+        return (bool) config('services.meta.comments');
+    }
+
+    /** @return list<string> */
+    public static function scopes(): array
+    {
+        return [
+            ...self::SCOPES,
+            ...(self::instagramEnabled() ? self::INSTAGRAM_SCOPES : []),
+            ...(self::commentsEnabled() ? self::COMMENT_SCOPES : []),
+            ...(self::commentsEnabled() && self::instagramEnabled() ? self::INSTAGRAM_COMMENT_SCOPES : []),
+        ];
+    }
+
+    /** @return list<string> */
+    public static function pageWebhookFields(): array
+    {
+        return self::commentsEnabled() ? [...self::WEBHOOK_FIELDS, 'feed'] : self::WEBHOOK_FIELDS;
+    }
+
+    /** @return list<string> */
+    public static function instagramWebhookFields(): array
+    {
+        return self::commentsEnabled() ? [...self::INSTAGRAM_WEBHOOK_FIELDS, 'comments'] : self::INSTAGRAM_WEBHOOK_FIELDS;
+    }
+
     public function loginUrl(string $redirectUri, string $state): string
     {
         $version = config('services.meta.graph_version');
@@ -74,7 +112,7 @@ class MetaGraph
             'client_id' => config('services.meta.app_id'),
             'redirect_uri' => $redirectUri,
             'state' => $state,
-            'scope' => implode(',', self::instagramEnabled() ? [...self::SCOPES, ...self::INSTAGRAM_SCOPES] : self::SCOPES),
+            'scope' => implode(',', self::scopes()),
             'response_type' => 'code',
         ]);
     }
@@ -132,11 +170,11 @@ class MetaGraph
         return $pages;
     }
 
-    /** Subscribe our app to the page's messaging webhooks. */
+    /** Subscribe our app to the page's messaging (and comment) webhooks. */
     public function subscribePage(Page $page): void
     {
         $this->call('post', "{$page->page_id}/subscribed_apps", [
-            'subscribed_fields' => implode(',', self::WEBHOOK_FIELDS),
+            'subscribed_fields' => implode(',', self::pageWebhookFields()),
             'access_token' => $page->access_token,
         ]);
     }
@@ -340,6 +378,72 @@ class MetaGraph
         }
 
         return $body;
+    }
+
+    /** Reply publicly to a comment. Returns the id of the new comment. */
+    public function replyToComment(Page $page, string $commentId, string $text, string $channel): ?string
+    {
+        $edge = $channel === 'instagram' ? 'replies' : 'comments';
+
+        return $this->call('post', "{$commentId}/{$edge}", ['message' => $text], $page->access_token)['id'] ?? null;
+    }
+
+    /**
+     * Send the one private message Meta allows per comment (within 7 days).
+     *
+     * @return array{recipient_id: ?string, message_id: ?string}
+     */
+    public function privateReply(Page $page, string $commentId, string $text, string $channel): array
+    {
+        $sender = $channel === 'instagram' ? $page->ig_account_id : $page->page_id;
+        $res = $this->call('post', "{$sender}/messages", [
+            'recipient' => ['comment_id' => $commentId],
+            'message' => ['text' => $text],
+        ], $page->access_token);
+
+        return [
+            'recipient_id' => isset($res['recipient_id']) ? (string) $res['recipient_id'] : null,
+            'message_id' => $res['message_id'] ?? null,
+        ];
+    }
+
+    public function hideComment(Page $page, string $commentId, bool $hide, string $channel): void
+    {
+        $this->call('post', $commentId, [$channel === 'instagram' ? 'hide' : 'is_hidden' => $hide], $page->access_token);
+    }
+
+    public function deleteComment(Page $page, string $commentId): void
+    {
+        $this->call('delete', $commentId, ['access_token' => $page->access_token]);
+    }
+
+    /**
+     * Text, link and picture of a post. Empty values when Meta does not allow reading it.
+     *
+     * @return array{message: ?string, permalink: ?string, picture_url: ?string}
+     */
+    public function post(Page $page, string $postId, string $channel): array
+    {
+        try {
+            $res = $this->call('get', $postId, [
+                'fields' => $channel === 'instagram'
+                    ? 'caption,permalink,media_type,media_url,thumbnail_url'
+                    : 'message,permalink_url,full_picture',
+                'access_token' => $page->access_token,
+            ]);
+        } catch (RuntimeException) {
+            return ['message' => null, 'permalink' => null, 'picture_url' => null];
+        }
+
+        return $channel === 'instagram' ? [
+            'message' => $res['caption'] ?? null,
+            'permalink' => $res['permalink'] ?? null,
+            'picture_url' => $res['thumbnail_url'] ?? (($res['media_type'] ?? '') === 'VIDEO' ? null : ($res['media_url'] ?? null)),
+        ] : [
+            'message' => $res['message'] ?? null,
+            'permalink' => $res['permalink_url'] ?? null,
+            'picture_url' => $res['full_picture'] ?? null,
+        ];
     }
 
     /** Show "typing..." to the customer. Failures are ignored. */

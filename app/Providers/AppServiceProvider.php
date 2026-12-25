@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Comment;
 use App\Models\Conversation;
 use App\Models\Order;
 use App\Models\Product;
@@ -26,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Agents only reach conversations of the pages assigned to them.
         Gate::define('access-conversation', fn (User $user, Conversation $conversation) => $user->canAccessPage($conversation->page_id));
+
+        Gate::define('access-comment', fn (User $user, Comment $comment) => $user->canAccessPage($comment->page_id));
 
         Gate::define('access-order', fn (User $user, Order $order) => $user->canAccessPage($order->page_id));
 

@@ -85,8 +85,8 @@ class Diagnostics
 
         $ourUrl = route('webhook.receive');
         foreach ([
-            'page' => ['Messenger', MetaGraph::WEBHOOK_FIELDS, ['messages']],
-            'instagram' => ['Instagram', MetaGraph::INSTAGRAM_WEBHOOK_FIELDS, ['messages']],
+            'page' => ['Messenger', MetaGraph::pageWebhookFields(), MetaGraph::commentsEnabled() ? ['messages', 'feed'] : ['messages']],
+            'instagram' => ['Instagram', MetaGraph::instagramWebhookFields(), MetaGraph::commentsEnabled() ? ['messages', 'comments'] : ['messages']],
         ] as $object => [$name, $wanted, $required]) {
             if ($object === 'instagram' && ! MetaGraph::instagramEnabled()) {
                 continue;
@@ -105,7 +105,7 @@ class Diagnostics
 
             $missing = array_values(array_diff($required, $sub['fields']));
             $optional = array_values(array_diff($wanted, $required, $sub['fields']));
-            $this->add('Webhooks', $missing ? self::FAIL : ($optional ? self::WARN : self::OK), "{$name}: message fields are subscribed",
+            $this->add('Webhooks', $missing ? self::FAIL : ($optional ? self::WARN : self::OK), "{$name}: webhook fields are subscribed",
                 'Subscribed: '.($sub['fields'] ? implode(', ', $sub['fields']) : 'none'),
                 $missing || $optional ? 'In the “'.ucfirst($object).'” webhook, click Subscribe next to: '.implode(', ', array_merge($missing, $optional)).'.' : null);
         }
@@ -129,6 +129,7 @@ class Diagnostics
         $unreachable = [];
         $badToken = [];
         $notSubscribed = [];
+        $noComments = [];
         $linked = [];
         $notSaved = [];
         $igUnreadable = [];
@@ -144,8 +145,11 @@ class Diagnostics
 
                 continue;
             }
-            if (! collect($subs)->firstWhere('id', $appId)) {
+            $ours = collect($subs)->firstWhere('id', $appId);
+            if (! $ours) {
                 $notSubscribed[] = $page->name;
+            } elseif (! in_array('feed', $ours['fields'], true)) {
+                $noComments[] = $page->name;
             }
 
             $ig = $status['instagram'];
@@ -169,6 +173,14 @@ class Diagnostics
         $this->add('Pages', $notSubscribed ? self::FAIL : self::OK, 'This app is subscribed to every page',
             $notSubscribed ? count($notSubscribed).' not subscribed: '.implode(', ', $notSubscribed) : 'All pages with a working token',
             $notSubscribed ? 'Click ↻ Re-subscribe on these pages in Pages.' : null);
+
+        if (MetaGraph::commentsEnabled()) {
+            $this->add('Comments', $noComments ? self::FAIL : self::OK, 'Pages send their comments',
+                $noComments ? count($noComments).' do not: '.implode(', ', $noComments) : 'All subscribed pages with a working token',
+                $noComments ? 'Connect pages again and allow the comment permissions, or click ↻ Re-subscribe on these pages.' : null);
+        } else {
+            $this->add('Comments', self::WARN, 'Comments are turned off', 'Messages are not affected.', 'See “Connect comments” at the bottom of the Pages screen.');
+        }
 
         if (! MetaGraph::instagramEnabled()) {
             $this->add('Instagram', self::WARN, 'Instagram is turned off', 'Messenger is not affected.',
