@@ -45,6 +45,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Inbox: everyone, limited to the pages they can access.
     Route::get('/inbox', [InboxController::class, 'index'])->name('inbox');
     Route::get('/inbox/conversations', [InboxController::class, 'conversations']);
+    Route::get('/inbox/phones/export', [InboxController::class, 'exportPhones'])->name('inbox.phones.export');
     Route::middleware('can:access-conversation,conversation')
         ->prefix('/inbox/conversations/{conversation}')
         ->group(function () {

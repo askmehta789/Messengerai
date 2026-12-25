@@ -315,6 +315,9 @@ class MessengerWebhook
             'last_message_from' => 'page',
             'last_message_at' => $at,
         ]);
+        if ($conversation->phone_at) {
+            $conversation->phone_seen_at ??= $at; // Whoever wrote has seen the phone number.
+        }
 
         // A person replied from Meta Business Suite or the Instagram app: let them handle it.
         $conversation->pauseAi((int) Setting::get('ai_pause_hours'));

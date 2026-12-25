@@ -310,6 +310,10 @@ body.dark .theme-toggle .label-light { display: inline; }
     border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); cursor: pointer; display: inline-flex; align-items: center;
 }
 .chip:hover { background: var(--hover); }
+.phone-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.phone-tools[hidden] { display: none; }
+.phone-tools label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+.phone-tools input { width: auto; margin: 0; }
 .chip.active { background: var(--primary-soft); border-color: transparent; color: var(--primary); font-weight: 600; }
 .chip-select { width: auto; margin: 0; padding: 5px 26px 5px 11px; }
 

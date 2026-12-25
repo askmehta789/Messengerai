@@ -71,6 +71,10 @@
                 @endforeach
             </select>
         </div>
+        <div class="phone-tools" id="phone-tools" hidden>
+            <label title="Numbers that nobody of your team has opened yet. An AI reply does not count."><input type="checkbox" id="phone-unread"> <span>Unread only (<span data-stat="phone_unread">0</span>)</span></label>
+            <a class="btn btn-soft btn-sm" id="phone-export" href="{{ route('inbox.phones.export') }}">⬇ Export to Excel</a>
+        </div>
         <ul class="conv-list" id="conv-list">
             @for ($i = 0; $i < 6; $i++)
                 <li class="conv skeleton"><span class="avatar"></span><div class="conv-body"><span class="sk w60"></span><span class="sk w90"></span></div></li>

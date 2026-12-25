@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 class Conversation extends Model
 {
     protected $fillable = [
-        'page_id', 'channel', 'psid', 'customer_name', 'customer_pic', 'phone', 'phone_at', 'last_message_text',
+        'page_id', 'channel', 'psid', 'customer_name', 'customer_pic', 'phone', 'phone_at', 'phone_seen_at', 'last_message_text',
         'last_message_from', 'last_message_at', 'last_customer_message_at', 'followup_sent_at', 'read_at',
         'unread_count', 'ai_enabled', 'ai_paused_until', 'needs_human', 'status',
         'ad_id', 'ad_title', 'ad_context', 'labels', 'notes',
@@ -40,6 +40,7 @@ class Conversation extends Model
             'followup_sent_at' => 'datetime',
             'read_at' => 'datetime',
             'phone_at' => 'datetime',
+            'phone_seen_at' => 'datetime',
             'ai_paused_until' => 'datetime',
             'ai_enabled' => 'boolean',
             'needs_human' => 'boolean',
@@ -120,6 +121,12 @@ class Conversation extends Model
         return $query->whereNotNull('phone_at')->where('status', '!=', 'done');
     }
 
+    /** Phone numbers that nobody of the team has looked at yet; an AI reply does not count. */
+    public function scopePhoneUnseen(Builder $query): Builder
+    {
+        return $query->waitingForCall()->whereNull('phone_seen_at');
+    }
+
     /** Remember a phone number the customer wrote, unless it belongs to an order from the last days. */
     public function rememberPhone(?string $text, Carbon $at): void
     {
@@ -128,6 +135,9 @@ class Conversation extends Model
             return;
         }
 
+        if ($this->phone !== $phone || $this->phone_at === null) {
+            $this->phone_seen_at = null;
+        }
         $this->phone = $phone;
         if (! $this->orders()->where('orders.created_at', '>=', $at->copy()->subDays(3))->exists()) {
             $this->phone_at = $at;
@@ -158,6 +168,7 @@ class Conversation extends Model
             'customer_pic' => $this->customer_pic,
             'phone' => $this->phone,
             'phone_waiting' => $this->phone_at !== null && $this->status !== 'done',
+            'phone_new' => $this->phone_at !== null && $this->phone_seen_at === null,
             'last_message_text' => $this->last_message_text,
             'last_message_from' => $this->last_message_from,
             'last_message_at' => $this->last_message_at?->toIso8601String(),

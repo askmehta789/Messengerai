@@ -111,6 +111,11 @@
 
     async function loadList() {
         const params = new URLSearchParams({ filter: state.filter, page: state.page, q: state.q, label: state.label, channel: state.channel });
+        const phones = state.filter === 'phone';
+        if (phones && $('#phone-unread').checked) params.set('unread', '1');
+        $('#phone-tools').hidden = !phones;
+        // The Excel file holds the same list, without the limit of 200 chats.
+        $('#phone-export').href = `/inbox/phones/export?${params}`;
         const data = await api(`/inbox/conversations?${params}`);
         state.conversations = data.conversations;
         setStats(data.stats);
@@ -126,7 +131,7 @@
             const prefix = { customer: '', ai: '<span class="by-ai">AI:</span> ', agent: 'You: ', business_suite: 'You: ' }[c.last_message_from] ?? '';
             const tags = [
                 c.needs_human ? '<span class="tag tag-human">Needs human</span>' : '',
-                c.phone_waiting ? `<span class="tag tag-ad">📞 ${esc(c.phone)}</span>` : '',
+                c.phone_waiting ? `<span class="tag ${c.phone_new ? 'tag-human' : 'tag-ad'}" title="${c.phone_new ? 'Nobody has opened this chat since the number arrived' : 'Seen by the team'}">📞 ${esc(c.phone)}</span>` : '',
                 c.ad_id ? '<span class="tag tag-ad">Ad</span>' : '',
                 ...(c.labels || []).map(l => `<span class="tag tag-label" data-label="${esc(l)}">${esc(l)}</span>`),
                 !c.ai_active ? '<span class="tag tag-muted">AI off</span>' : '',
@@ -161,6 +166,8 @@
         e.target.classList.toggle('active', !!state.label);
         loadList();
     });
+
+    $('#phone-unread').addEventListener('change', loadList);
 
     $('#page-filter').addEventListener('change', e => { state.page = e.target.value; loadList(); });
 
