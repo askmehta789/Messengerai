@@ -367,6 +367,7 @@
             ai: '<span class="ai-chip">✨ AI</span>' + (m.ai_model ? ` <span class="muted">${esc(m.ai_model)}</span>` : ''),
             agent: `Sent by <strong>${esc(m.sender_name || 'agent')}</strong>`,
             business_suite: 'Sent from Business Suite',
+            automatic: 'Automatic greeting from Meta',
             followup: '<span class="ai-chip">🔔 Follow-up</span>',
         }[m.sender_type] || '';
         const atts = (m.attachments || []).map(a => {

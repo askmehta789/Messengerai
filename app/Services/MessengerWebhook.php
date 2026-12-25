@@ -23,6 +23,9 @@ class MessengerWebhook
     /** Conversations that received a new customer message in this request. */
     private array $needsReply = [];
 
+    /** Automatic greetings arrive 3 to 7 seconds after the customer's message. */
+    private const INSTANT_SECONDS = 15;
+
     public function __construct(private MetaGraph $graph, private CommentWebhook $comments) {}
 
     /**
@@ -242,16 +245,22 @@ class MessengerWebhook
             return; // Sent by us (Instagram echoes carry no app id).
         }
 
+        $automatic = $this->isAutomaticGreeting($conversation, $message, $at);
+
         try {
             $conversation->messages()->create([
                 'mid' => $mid,
                 'direction' => 'out',
-                'sender_type' => 'business_suite',
+                'sender_type' => $automatic ? 'automatic' : 'business_suite',
                 'text' => $message['text'] ?? null,
                 'sent_at' => $at,
             ]);
         } catch (UniqueConstraintViolationException) {
             return; // A parallel retry of the same webhook stored it first.
+        }
+
+        if ($automatic) {
+            return; // Nobody took over: the AI still answers, and the list keeps showing the customer's message.
         }
 
         $conversation->fill([
@@ -265,6 +274,46 @@ class MessengerWebhook
     }
 
     /**
+     * Whether an echo is an automatic greeting set up in Meta (instant reply, away message)
+     * rather than a person. Meta does not mark these, so both signs are required: it follows the
+     * customer's message within seconds, and the same text was already sent just as quickly in
+     * another chat of the page. A saved text that the team pastes later still counts as a person.
+     */
+    private function isAutomaticGreeting(Conversation $conversation, array $message, Carbon $at): bool
+    {
+        $text = (string) ($message['text'] ?? '');
+        $asked = $conversation->last_customer_message_at;
+        if (trim($text) === '' || $asked === null || ! self::isInstant($asked, $at)) {
+            return false;
+        }
+
+        return Message::whereIn('sender_type', ['business_suite', 'automatic'])
+            ->where('text', $text)
+            ->where('created_at', '>=', now()->subDays(7))
+            ->where('conversation_id', '!=', $conversation->id)
+            ->whereIn('conversation_id', Conversation::where('page_id', $conversation->page_id)->select('id'))
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->contains(function (Message $m) {
+                $asked = Message::where('conversation_id', $m->conversation_id)
+                    ->where('direction', 'in')
+                    ->where('sent_at', '<=', $m->sent_at->copy()->addSecond())
+                    ->max('sent_at');
+
+                return $asked !== null && self::isInstant(Carbon::parse($asked, config('app.timezone')), $m->sent_at);
+            });
+    }
+
+    /** Sent within seconds of the customer's message (one second of slack for rounding). */
+    private static function isInstant(Carbon $asked, Carbon $answered): bool
+    {
+        $seconds = $answered->getTimestamp() - $asked->getTimestamp();
+
+        return $seconds >= -1 && $seconds <= self::INSTANT_SECONDS;
+    }
+
+    /**
      * Match an echo to a message this app sent in the last few minutes (it may still
      * be in flight, or be one part of a long reply that was split). Returns true when
      * the echo is ours.
@@ -274,7 +323,7 @@ class MessengerWebhook
         $text = trim((string) ($message['text'] ?? ''));
         $recent = $conversation->messages()
             ->where('direction', 'out')
-            ->where('sender_type', '!=', 'business_suite')
+            ->whereNotIn('sender_type', ['business_suite', 'automatic'])
             ->whereIn('status', ['sending', 'sent'])
             ->where('created_at', '>=', now()->subMinutes(5))
             ->oldest('id')

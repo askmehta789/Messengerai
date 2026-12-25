@@ -38,7 +38,8 @@ class GenerateAiReply implements ShouldQueue
         if (! $conversation) {
             return;
         }
-        $lastId = $conversation->messages()->max('id');
+        $newest = fn () => $conversation->messages()->where('sender_type', '!=', 'automatic')->max('id');
+        $lastId = $newest();
 
         $graph->typing($conversation->page, $conversation->psid);
 
@@ -48,7 +49,7 @@ class GenerateAiReply implements ShouldQueue
         if ($delay > 0) {
             sleep($delay);
         }
-        if ($conversation->messages()->max('id') !== $lastId) {
+        if ($newest() !== $lastId) {
             return;
         }
 

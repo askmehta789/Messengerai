@@ -216,6 +216,11 @@ class AiResponder
             ->get()
             ->reverse();
 
+        // An automatic greeting is not an answer: the customer's message is still waiting for one.
+        while ($rows->last()?->sender_type === 'automatic') {
+            $rows->pop();
+        }
+
         $turns = [];
         foreach ($rows as $msg) {
             $role = $msg->direction === 'in' ? 'user' : 'assistant';

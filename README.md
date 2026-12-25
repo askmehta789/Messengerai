@@ -131,7 +131,7 @@ Open **AI settings**:
 ### How the auto-reply behaves
 - It waits a few seconds (*Wait before replying*) so a customer who sends "hi" and then "price?" gets one combined answer.
 - It only answers within Messenger's 24-hour window after the customer's last message.
-- When you or a teammate reply (in this inbox or in Meta Business Suite), the AI pauses for that chat for the number of hours you set. You can turn it back on with the switch in the chat header.
+- When you or a teammate reply (in this inbox or in Meta Business Suite), the AI pauses for that chat for the number of hours you set. You can turn it back on with the switch in the chat header. Automatic greetings set up in Meta (instant replies) do not pause it, once the inbox has seen the same greeting in another chat of the page.
 - If it can't help, it sends your hand-over message, flags the chat **Needs human**, and pauses.
 - When a customer asks to see a product ("photo pathaunus"), it sends up to 3 photos/videos of that product from **Products**.
 
