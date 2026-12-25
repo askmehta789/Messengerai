@@ -317,15 +317,81 @@ class MetaGraph
                 'access_token' => $page->access_token,
             ]);
         } catch (RuntimeException) {
-            return ['name' => null, 'pic' => null];
+            $res = [];
         }
 
         $name = $res['name'] ?? trim(($res['first_name'] ?? '').' '.($res['last_name'] ?? ''));
         if ($name === '' && ! empty($res['username'])) {
             $name = '@'.$res['username'];
         }
+        if ($name === '' && $channel === 'messenger') {
+            $name = $this->nameFromConversation($page, $psid);
+        }
 
         return ['name' => $name ?: null, 'pic' => $res['profile_pic'] ?? null];
+    }
+
+    /**
+     * The profile lookup needs Meta's "Business Asset User Profile Access" feature. The page's own
+     * conversation list also has the customer's name, and only needs the messaging permissions.
+     */
+    private function nameFromConversation(Page $page, string $psid): ?string
+    {
+        try {
+            $res = $this->call('get', $page->page_id.'/conversations', [
+                'platform' => 'messenger',
+                'user_id' => $psid,
+                'fields' => 'participants',
+                'access_token' => $page->access_token,
+            ]);
+        } catch (RuntimeException) {
+            return null;
+        }
+
+        return self::participantNames($res)[$psid] ?? null;
+    }
+
+    /**
+     * Customer names from the page's newest Messenger conversations, 100 per request.
+     *
+     * @return array<array-key, string> customer id => name
+     */
+    public function conversationNames(Page $page, int $maxRequests = 5): array
+    {
+        $names = [];
+        $after = null;
+        for ($i = 0; $i < $maxRequests; $i++) {
+            $res = $this->call('get', $page->page_id.'/conversations', array_filter([
+                'platform' => 'messenger',
+                'fields' => 'participants',
+                'limit' => 100,
+                'after' => $after,
+                'access_token' => $page->access_token,
+            ]));
+            $names += self::participantNames($res);
+            $after = isset($res['paging']['next']) ? ($res['paging']['cursors']['after'] ?? null) : null;
+            if (! $after) {
+                break;
+            }
+        }
+
+        return $names;
+    }
+
+    /** @return array<array-key, string> participant id => name */
+    private static function participantNames(array $conversations): array
+    {
+        $names = [];
+        foreach ($conversations['data'] ?? [] as $conversation) {
+            foreach ($conversation['participants']['data'] ?? [] as $person) {
+                $name = trim((string) ($person['name'] ?? ''));
+                if (! empty($person['id']) && $name !== '') {
+                    $names[(string) $person['id']] = $name;
+                }
+            }
+        }
+
+        return $names;
     }
 
     /**
