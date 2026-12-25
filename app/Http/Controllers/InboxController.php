@@ -57,6 +57,7 @@ class InboxController extends Controller
             'unread_messenger' => (int) ($unread['messenger'] ?? 0),
             'unread_instagram' => (int) ($unread['instagram'] ?? 0),
             'human' => (clone $conversations)->where('needs_human', true)->count(),
+            'phone' => (clone $conversations)->waitingForCall()->count(),
         ];
     }
 
@@ -65,6 +66,7 @@ class InboxController extends Controller
         $query = Conversation::visibleTo($request->user())
             ->with('page')
             ->whereNotNull('last_message_at')
+            ->when($request->query('filter') === 'phone', fn ($q) => $q->orderByDesc('phone_at'))
             ->orderByDesc('last_message_at');
 
         if ($request->filled('page')) {
@@ -76,6 +78,7 @@ class InboxController extends Controller
         match ($request->query('filter')) {
             'unread' => $query->where('unread_count', '>', 0),
             'human' => $query->where('needs_human', true),
+            'phone' => $query->waitingForCall(),
             'ads' => $query->whereNotNull('ad_id'),
             'done' => $query->where('status', 'done'),
             default => $query->where('status', '!=', 'done'),
@@ -191,6 +194,7 @@ class InboxController extends Controller
         $data = $request->validate([
             'ai_enabled' => ['sometimes', 'boolean'],
             'needs_human' => ['sometimes', 'boolean'],
+            'phone_waiting' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'in:open,done'],
             'labels' => ['sometimes', 'array'],
             'labels.*' => ['string', Rule::in(Conversation::LABELS)],
@@ -199,6 +203,13 @@ class InboxController extends Controller
         if (isset($data['labels'])) {
             $data['labels'] = array_values(array_unique($data['labels']));
         }
+
+        // Called, closed or marked as ordered: the phone number needs no attention any more.
+        $labelled = array_diff(array_intersect($data['labels'] ?? [], ['Ordered', 'Delivered']), $conversation->labels ?? []);
+        if (($data['phone_waiting'] ?? true) === false || ($data['status'] ?? null) === 'done' || $labelled) {
+            $data['phone_at'] = null;
+        }
+        unset($data['phone_waiting']);
 
         if (($data['ai_enabled'] ?? false) === true) {
             $data['ai_paused_until'] = null;

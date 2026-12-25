@@ -376,6 +376,8 @@ body.dark .theme-toggle .label-light { display: inline; }
 .banner-ad { background: var(--panel-2); }
 .banner-ad img { width: 42px; height: 42px; object-fit: cover; border-radius: 8px; }
 .ad-icon { width: 42px; height: 42px; border-radius: 8px; display: grid; place-items: center; background: var(--primary-soft); font-size: 20px; flex-shrink: 0; }
+.banner-phone { background: var(--primary-soft); justify-content: space-between; font-weight: 500; }
+.banner-phone a { color: var(--primary); font-weight: 700; white-space: nowrap; }
 .banner-warn { background: var(--warn-soft); color: var(--warn); justify-content: space-between; font-weight: 500; }
 
 .messages { flex: 1; overflow-y: auto; padding: 16px 24px; display: flex; flex-direction: column; }

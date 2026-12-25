@@ -2,15 +2,17 @@
 
 namespace App\Models;
 
+use App\Services\PhoneNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Conversation extends Model
 {
     protected $fillable = [
-        'page_id', 'channel', 'psid', 'customer_name', 'customer_pic', 'last_message_text',
+        'page_id', 'channel', 'psid', 'customer_name', 'customer_pic', 'phone', 'phone_at', 'last_message_text',
         'last_message_from', 'last_message_at', 'last_customer_message_at', 'followup_sent_at', 'read_at',
         'unread_count', 'ai_enabled', 'ai_paused_until', 'needs_human', 'status',
         'ad_id', 'ad_title', 'ad_context', 'labels', 'notes',
@@ -37,6 +39,7 @@ class Conversation extends Model
             'last_customer_message_at' => 'datetime',
             'followup_sent_at' => 'datetime',
             'read_at' => 'datetime',
+            'phone_at' => 'datetime',
             'ai_paused_until' => 'datetime',
             'ai_enabled' => 'boolean',
             'needs_human' => 'boolean',
@@ -111,6 +114,26 @@ class Conversation extends Model
             ->whereDoesntHave('orders', fn ($q) => $q->where('orders.created_at', '>=', now()->subDays(3)));
     }
 
+    /** The customer sent a phone number, and nobody has saved an order or called yet. */
+    public function scopeWaitingForCall(Builder $query): Builder
+    {
+        return $query->whereNotNull('phone_at')->where('status', '!=', 'done');
+    }
+
+    /** Remember a phone number the customer wrote, unless it belongs to an order from the last days. */
+    public function rememberPhone(?string $text, Carbon $at): void
+    {
+        $phone = PhoneNumber::find($text);
+        if ($phone === null) {
+            return;
+        }
+
+        $this->phone = $phone;
+        if (! $this->orders()->where('orders.created_at', '>=', $at->copy()->subDays(3))->exists()) {
+            $this->phone_at = $at;
+        }
+    }
+
     /** Pause the AI because a human took over. Hours <= 0 means until resumed manually. */
     public function pauseAi(int $hours): void
     {
@@ -133,6 +156,8 @@ class Conversation extends Model
             'ig_username' => $this->channel === 'instagram' ? $this->page?->ig_username : null,
             'customer_name' => $this->customer_name ?: ($this->channel === 'instagram' ? 'Instagram user' : 'Facebook user'),
             'customer_pic' => $this->customer_pic,
+            'phone' => $this->phone,
+            'phone_waiting' => $this->phone_at !== null && $this->status !== 'done',
             'last_message_text' => $this->last_message_text,
             'last_message_from' => $this->last_message_from,
             'last_message_at' => $this->last_message_at?->toIso8601String(),

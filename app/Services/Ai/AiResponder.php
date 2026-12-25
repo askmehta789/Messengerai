@@ -122,12 +122,6 @@ class AiResponder
         return $m[0];
     }
 
-    /** Whether the customer sent just a phone number (Latin or Nepali digits), so that someone should call. */
-    public static function isPhoneNumber(?string $text): bool
-    {
-        return ! preg_match('/\p{L}/u', (string) $text) && preg_match_all('/\p{Nd}/u', (string) $text) >= 9;
-    }
-
     /**
      * One follow-up for a customer who read our last message but did not answer.
      * Null when the AI judges that none is needed.

@@ -61,6 +61,7 @@
             <button class="chip active" data-filter="">Open</button>
             <button class="chip" data-filter="unread">Unread <span class="badge" data-stat="unread" hidden></span></button>
             <button class="chip" data-filter="human">Needs human <span class="badge" data-stat="human" hidden></span></button>
+            <button class="chip" data-filter="phone" title="Customers who sent a phone number and have no order yet">📞 Phone number <span class="badge" data-stat="phone" hidden></span></button>
             <button class="chip" data-filter="ads">Ad replies</button>
             <button class="chip" data-filter="done">Done</button>
             <select id="label-filter" class="chip chip-select" title="Filter by label">
@@ -130,6 +131,10 @@
     <div class="banner banner-warn" data-ref="human" hidden>
         <span>🙋 This customer is waiting for a person to reply.</span>
         <button class="btn btn-ghost btn-sm" data-action="resolve">Mark handled</button>
+    </div>
+    <div class="banner banner-phone" data-ref="phone" hidden>
+        <span>📞 Phone number from the customer: <a data-ref="phoneLink"></a>. No order yet.</span>
+        <button class="btn btn-ghost btn-sm" data-action="called">Mark as called</button>
     </div>
     <div class="messages" data-ref="messages"></div>
     <form class="composer" data-ref="composer">

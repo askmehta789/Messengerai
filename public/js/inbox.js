@@ -126,6 +126,7 @@
             const prefix = { customer: '', ai: '<span class="by-ai">AI:</span> ', agent: 'You: ', business_suite: 'You: ' }[c.last_message_from] ?? '';
             const tags = [
                 c.needs_human ? '<span class="tag tag-human">Needs human</span>' : '',
+                c.phone_waiting ? `<span class="tag tag-ad">📞 ${esc(c.phone)}</span>` : '',
                 c.ad_id ? '<span class="tag tag-ad">Ad</span>' : '',
                 ...(c.labels || []).map(l => `<span class="tag tag-label" data-label="${esc(l)}">${esc(l)}</span>`),
                 !c.ai_active ? '<span class="tag tag-muted">AI off</span>' : '',
@@ -286,6 +287,11 @@
                 renderConversation(data.conversation);
                 loadList();
             }
+            if (action === 'called') {
+                const data = await patch({ phone_waiting: false });
+                renderConversation(data.conversation);
+                loadList();
+            }
             if (action === 'suggest') await suggest(e.target.closest('button'));
         } catch (err) {
             alert(err.message);
@@ -315,6 +321,9 @@
         c.done.dataset.tip = conv.status === 'done' ? 'Reopen' : 'Mark as done';
         c.flag.classList.toggle('on-warn', conv.needs_human);
         c.human.hidden = !conv.needs_human;
+        c.phone.hidden = !conv.phone_waiting;
+        c.phoneLink.textContent = conv.phone || '';
+        c.phoneLink.href = `tel:${conv.phone || ''}`;
         c.window.hidden = conv.within_window;
         if (conv.ad_id) {
             const ad = conv.ad_context || {};
@@ -560,7 +569,7 @@
         const conv = state.active;
         const found = fromNotes(conv.notes);
         orderForm.customer_name.value = conv.customer_name === 'Facebook user' ? '' : conv.customer_name;
-        orderForm.phone.value = found.phone;
+        orderForm.phone.value = found.phone || conv.phone || '';
         orderForm.address.value = found.address;
         orderForm.send_confirmation.checked = conv.within_window;
         orderForm.send_confirmation.disabled = !conv.within_window;

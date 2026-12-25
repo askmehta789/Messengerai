@@ -62,6 +62,10 @@ class Order extends Model
                 $order->number = 'ORD-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
                 $order->saveQuietly();
             }
+            // The customer who sent a phone number has their order now: no call needed.
+            if ($order->conversation_id) {
+                Conversation::whereKey($order->conversation_id)->update(['phone_at' => null]);
+            }
         });
     }
 

@@ -9,6 +9,7 @@ use App\Services\Ai\AiResponder;
 use App\Services\CheckoutService;
 use App\Services\MetaGraph;
 use App\Services\OrderService;
+use App\Services\PhoneNumber;
 use App\Services\ReplySender;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -67,7 +68,7 @@ class GenerateAiReply implements ShouldQueue
             // What the customer wrote since our last message, before our answer is added.
             $answered = (int) $conversation->messages()->where('direction', 'out')->where('sender_type', '!=', 'automatic')->max('id');
             $sentNumber = $conversation->messages()->where('direction', 'in')->where('id', '>', $answered)->pluck('text')
-                ->contains(fn ($text) => AiResponder::isPhoneNumber($text));
+                ->contains(fn ($text) => PhoneNumber::isOnlyNumber($text));
 
             $result = $responder->reply($conversation);
             $handoff = $result->refused || $result->text === '' || str_contains($result->text, AiResponder::HANDOFF);

@@ -182,7 +182,11 @@ class MessengerWebhook
             return;
         }
 
+        $phone = PhoneNumber::find($message->text);
         $message->update(['text' => Message::UNSENT, 'attachments' => null]);
+        if ($message->direction === 'in' && $phone !== null && $message->conversation->phone === $phone) {
+            $message->conversation->update(['phone' => null, 'phone_at' => null]);
+        }
         // The chat list and the search use a copy of the newest message.
         if ($message->conversation->messages()->max('id') === $message->id) {
             $message->conversation->update(['last_message_text' => Message::UNSENT]);
@@ -269,6 +273,7 @@ class MessengerWebhook
             'status' => 'open',
         ]);
         $conversation->unread_count++;
+        $conversation->rememberPhone($text, $at);
 
         $this->needsReply[$conversation->id] = $conversation;
     }
