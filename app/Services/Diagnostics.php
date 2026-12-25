@@ -2,8 +2,10 @@
 
 namespace App\Services;
 
+use App\Models\Comment;
 use App\Models\Page;
 use App\Models\WebhookLog;
+use Illuminate\Support\Collection;
 use RuntimeException;
 
 /**
@@ -178,6 +180,7 @@ class Diagnostics
             $this->add('Comments', $noComments ? self::FAIL : self::OK, 'Pages send their comments',
                 $noComments ? count($noComments).' do not: '.implode(', ', $noComments) : 'All subscribed pages with a working token',
                 $noComments ? 'Connect pages again and allow the comment permissions, or click ↻ Re-subscribe on these pages.' : null);
+            $this->readComments($pages->reject(fn (Page $p) => isset($badToken[$p->name]) || isset($unreachable[$p->name])));
         } else {
             $this->add('Comments', self::WARN, 'Comments are turned off', 'Messages are not affected.', 'See “Connect comments” at the bottom of the Pages screen.');
         }
@@ -203,6 +206,30 @@ class Diagnostics
         if ($linked) {
             $this->add('Instagram', self::WARN, 'Instagram “Allow access to messages” is on', 'Meta does not report this setting; check it in the Instagram app.',
                 'Instagram app → Settings → Messages and story replies → Message controls → Connected tools → Allow access to messages.');
+        }
+    }
+
+    /**
+     * Read the latest comments of one page, preferably the one that got a comment last.
+     * Meta also wants to see pages_read_user_content used before an App Review.
+     *
+     * @param  Collection<int, Page>  $pages  pages with a working token
+     */
+    private function readComments(Collection $pages): void
+    {
+        $recent = Comment::where('channel', 'facebook')->where('direction', 'in')->whereIn('page_id', $pages->pluck('id'))->latest('id')->value('page_id');
+        $page = $pages->firstWhere('id', $recent) ?? $pages->first();
+        if (! $page) {
+            return;
+        }
+
+        try {
+            $read = $this->graph->readableComments($page);
+            $this->add('Comments', self::OK, 'Comments can be read from Meta',
+                "{$page->name}: {$read['comments']} comments on the latest {$read['posts']} posts");
+        } catch (RuntimeException $e) {
+            $this->add('Comments', self::FAIL, 'Comments can be read from Meta', "{$page->name}: {$e->getMessage()}",
+                'The permission pages_read_user_content may be missing. Connect pages again, keep every page ticked, and allow the comment permissions.');
         }
     }
 

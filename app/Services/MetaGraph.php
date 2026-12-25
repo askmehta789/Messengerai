@@ -486,6 +486,22 @@ class MetaGraph
     }
 
     /**
+     * How many posts, and comments on them, Meta lets us read on a Page. Read only.
+     *
+     * @return array{posts: int, comments: int}
+     */
+    public function readableComments(Page $page): array
+    {
+        $posts = $this->call('get', "{$page->page_id}/feed", [
+            'fields' => 'id,comments.limit(5){id,message,from}',
+            'limit' => 10,
+            'access_token' => $page->access_token,
+        ])['data'] ?? [];
+
+        return ['posts' => count($posts), 'comments' => array_sum(array_map(fn ($p) => count($p['comments']['data'] ?? []), $posts))];
+    }
+
+    /**
      * Text, link and picture of a post. Empty values when Meta does not allow reading it.
      *
      * @return array{message: ?string, permalink: ?string, picture_url: ?string}
