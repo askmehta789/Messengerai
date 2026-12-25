@@ -13,5 +13,7 @@ deployment:
     - /usr/local/bin/php $DEPLOYPATH/artisan config:cache
     - /usr/local/bin/php $DEPLOYPATH/artisan route:cache
     - /usr/local/bin/php $DEPLOYPATH/artisan view:cache
+    # Apply new webhook fields to pages that are already connected.
+    - /usr/local/bin/php $DEPLOYPATH/artisan pages:resubscribe || true
     # Fill in missing customer names; a Meta problem here must not fail the deploy.
     - /usr/local/bin/php $DEPLOYPATH/artisan conversations:fill-names || true

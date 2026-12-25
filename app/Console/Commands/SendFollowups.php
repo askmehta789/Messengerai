@@ -4,50 +4,69 @@ namespace App\Console\Commands;
 
 use App\Models\Conversation;
 use App\Models\Setting;
+use App\Services\Ai\AiResponder;
 use App\Services\ReplySender;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Nudges customers who went quiet after messaging in, with one follow-up
- * each time they go quiet. Meant to be run every few minutes from a cron job
- * (this shared host has no queue worker, so there is no scheduler either).
+ * One follow-up, written by the AI, for customers who read our last message but did not
+ * answer. Meant to be run every few minutes from a cron job (this shared host has no
+ * queue worker, so there is no scheduler either).
  */
 class SendFollowups extends Command
 {
-    protected $signature = 'conversations:send-followups';
+    /** Customers are not messaged at night: follow-ups wait until the morning. */
+    private const FROM_HOUR = 8;
 
-    protected $description = 'Send one follow-up message to conversations that have gone quiet';
+    private const UNTIL_HOUR = 21;
 
-    public function handle(ReplySender $sender): int
+    protected $signature = 'conversations:send-followups {--limit=20 : most follow-ups to send in one run}';
+
+    protected $description = 'Send one AI follow-up to customers who read the last message but did not answer';
+
+    public function handle(ReplySender $sender, AiResponder $responder): int
     {
-        if (Setting::get('followup_enabled') !== '1') {
-            return self::SUCCESS;
-        }
-
-        $message = trim((string) Setting::get('followup_message'));
-        if ($message === '') {
+        if (Setting::get('followup_enabled') !== '1' || now()->hour < self::FROM_HOUR || now()->hour >= self::UNTIL_HOUR) {
             return self::SUCCESS;
         }
 
         $minutes = max(5, (int) Setting::get('followup_after_minutes'));
-
-        $conversations = Conversation::with('page')
-            ->dueForFollowup($minutes)
-            ->get()
-            ->filter(fn (Conversation $c) => $c->page && $c->withinReplyWindow());
-
         $sent = 0;
-        foreach ($conversations as $conversation) {
+
+        foreach (Conversation::dueForFollowup($minutes)->orderBy('read_at')->pluck('id') as $id) {
+            if ($sent >= (int) $this->option('limit')) {
+                break;
+            }
+            $conversation = Conversation::with('page')->find($id);
+            // Chats the team is handling (AI off or paused) are left to the team.
+            if (! $conversation?->page || ! $conversation->aiActive()) {
+                continue;
+            }
+            // Claim it first: a second run, or an answer that just came in, must not lead to an extra message.
+            if (! Conversation::whereKey($id)->dueForFollowup($minutes)->update(['followup_sent_at' => now()])) {
+                continue;
+            }
+
             try {
-                $sender->send($conversation, $message, 'followup');
-                $conversation->update(['followup_sent_at' => now()]);
-                $this->line("Followed up: conversation #{$conversation->id}");
-                $sent++;
+                $result = $responder->followUp($conversation);
+                if ($result === null) {
+                    $this->line("Conversation #{$id}: no follow-up needed.");
+
+                    continue;
+                }
+                // The customer may have written while the AI was thinking.
+                if (Conversation::whereKey($id)->whereNotNull('read_at')->doesntExist()) {
+                    continue;
+                }
+                $message = $sender->send($conversation->refresh(), AiResponder::clean($result->text), 'followup', null, $result);
+                if ($message->status === 'sent') {
+                    $sent++;
+                }
             } catch (Throwable $e) {
-                Log::error('Follow-up send failed', ['conversation' => $conversation->id, 'error' => $e->getMessage()]);
-                $this->error("Conversation #{$conversation->id}: {$e->getMessage()}");
+                Log::error('Follow-up failed', ['conversation' => $id, 'error' => $e->getMessage()]);
+                $this->error("Conversation #{$id}: {$e->getMessage()}");
             }
         }
 

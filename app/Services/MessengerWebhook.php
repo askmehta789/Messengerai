@@ -105,6 +105,11 @@ class MessengerWebhook
 
     private function event(Page $page, string $channel, array $event): void
     {
+        if (isset($event['read'])) {
+            $this->read($page, $channel, $event);
+
+            return;
+        }
         $message = $event['message'] ?? null;
         if ($message['is_deleted'] ?? false) {
             return; // Instagram "unsend"; keep what we have.
@@ -145,6 +150,25 @@ class MessengerWebhook
         }
 
         $conversation->save();
+    }
+
+    /** The customer read our messages: remember when they first read the newest one. */
+    private function read(Page $page, string $channel, array $event): void
+    {
+        $conversation = Conversation::where('page_id', $page->id)->where('channel', $channel)
+            ->where('psid', (string) ($event['sender']['id'] ?? ''))->whereNull('read_at')->first();
+        $newest = $conversation?->messages()->latest('id')->first();
+        if (! $newest || $newest->direction !== 'out') {
+            return;
+        }
+
+        // Messenger: everything up to the watermark was read. Instagram: names the message.
+        $read = isset($event['read']['watermark'])
+            ? (int) ((float) $event['read']['watermark'] / 1000) >= $newest->sent_at->getTimestamp()
+            : $newest->mid !== null && $newest->mid === ($event['read']['mid'] ?? null);
+        if ($read) {
+            $conversation->update(['read_at' => now()]);
+        }
     }
 
     /** Message text, noting Instagram story replies so the team knows the context. */

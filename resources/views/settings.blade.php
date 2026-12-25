@@ -140,18 +140,19 @@ If the customer asks the price, tell the price and ask if they want to order.">{
             <h2><span class="card-icon">🔔</span> Follow-up messages</h2>
             <label class="check" style="margin-bottom:14px">
                 <input type="checkbox" name="followup_enabled" value="1" @checked($settings['followup_enabled'] === '1')>
-                Automatically send one follow-up when a customer goes quiet
+                Let the AI send one follow-up when a customer read the last message but did not answer
             </label>
             <div class="grid-2">
-                <label>After how long of silence (minutes)
+                <label>How long after they read it (minutes)
                     <input type="number" name="followup_after_minutes" min="5" max="1440" value="{{ $settings['followup_after_minutes'] }}">
                     <small class="muted">Must stay under 24 hours (1440 min) &mdash; Messenger only allows free messages within that window.</small>
                 </label>
-                <label>Follow-up message
+                <label>Example of your style
                     <input name="followup_message" value="{{ $settings['followup_message'] }}">
+                    <small class="muted">The AI writes its own message about what the customer asked, in their language.</small>
                 </label>
             </div>
-            <p class="muted" style="margin:10px 0 0">Sent once per quiet period &mdash; it won't repeat until the customer messages again and then goes quiet a second time. Runs every few minutes via a server cron job.</p>
+            <p class="muted" style="margin:10px 0 0">Only one per customer until they write again, and only from 8:00 to 21:00. Not sent when the team is handling the chat (AI off or paused, or <b>Needs human</b>) or the customer ordered in the last 3 days. Needs the server cron job (see README).</p>
         </div>
 
         <div class="card">

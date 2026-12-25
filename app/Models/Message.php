@@ -31,6 +31,13 @@ class Message extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** A new message has not been read yet, and a new customer message is an answer. */
+    protected static function booted(): void
+    {
+        static::created(fn (Message $m) => Conversation::whereKey($m->conversation_id)
+            ->whereNotNull('read_at')->update(['read_at' => null]));
+    }
+
     public function toApiArray(): array
     {
         return [

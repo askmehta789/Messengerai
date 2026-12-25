@@ -50,10 +50,11 @@ class WebhookController extends Controller
         try {
             $summary = $webhook->handle($payload);
             $matched = collect($summary)->contains(fn ($e) => $e['page'] !== null);
-            // The page feed also reports every like, share and post: acknowledge those without
+            // The page feed also reports every like, share and post, and customers read messages
+            // all the time: acknowledge those without
             // logging, or they would push the useful entries out of the log.
             $events = collect($summary)->pluck('events')->flatten();
-            if ($events->isNotEmpty() && $events->every(fn ($e) => $e === 'change:feed')) {
+            if ($events->isNotEmpty() && $events->every(fn ($e) => in_array($e, ['change:feed', 'read'], true))) {
                 return response('EVENT_RECEIVED', 200);
             }
             WebhookLog::record($object, $matched ? 'processed' : 'ignored', $summary,

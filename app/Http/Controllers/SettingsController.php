@@ -18,7 +18,7 @@ class SettingsController extends Controller
 
         // Chat replies and comment replies, added up per model.
         $usage = collect([Message::query(), Comment::query()])
-            ->flatMap(fn ($query) => $query->where('sender_type', 'ai')
+            ->flatMap(fn ($query) => $query->whereIn('sender_type', ['ai', 'followup'])
                 ->where('status', 'sent')
                 ->where('created_at', '>=', now()->subDays(30))
                 ->selectRaw('ai_model, count(*) as replies, sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens')

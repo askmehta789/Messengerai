@@ -14,6 +14,9 @@ class AiResponder
     /** The AI ends its reply with this marker when a human should take over. */
     public const HANDOFF = '[HANDOFF]';
 
+    /** The AI answers with this when a follow-up would not help. */
+    public const NO_FOLLOWUP = '[NO_FOLLOWUP]';
+
     /** How many recent messages are sent to the AI. */
     private const HISTORY = 20;
 
@@ -75,6 +78,38 @@ class AiResponder
             $this->contextPrompt($conversation),
             $messages,
         );
+    }
+
+    /**
+     * One follow-up for a customer who read our last message but did not answer.
+     * Null when the AI judges that none is needed.
+     */
+    public function followUp(Conversation $conversation, ?AiProvider $provider = null): ?AiResult
+    {
+        $messages = $this->history($conversation, false);
+        if ($messages === [] || end($messages)['role'] !== 'assistant') {
+            return null;
+        }
+
+        $skip = self::NO_FOLLOWUP;
+        $wish = trim((string) Setting::get('followup_message'));
+        $messages[] = ['role' => 'user', 'content' => <<<TEXT
+            (Automatic note, not written by the customer: the customer read your last message but has not answered.
+            Write one short, friendly follow-up of 1-2 sentences in the language and script the customer used.
+            Refer to what they asked about and make it easy to answer, for example with one simple question.
+            Do not repeat your last message, do not pressure them, do not say that you can see they read it, and use none of the special [..] markers.
+            Style example from the business: "{$wish}"
+            If a follow-up would be unwelcome or pointless, because the customer said no, said goodbye, complained, already ordered, or only thanked you, answer with exactly {$skip})
+            TEXT];
+
+        $result = ($provider ?? self::provider())->reply(
+            $this->systemPrompt($conversation),
+            $this->contextPrompt($conversation),
+            $messages,
+        );
+
+        return $result->refused || str_contains($result->text, $skip) || str_contains($result->text, self::HANDOFF)
+            || self::clean($result->text) === '' ? null : $result;
     }
 
     /** Stable part of the prompt: rules plus the business and page knowledge. */
@@ -207,7 +242,7 @@ class AiResponder
      *
      * @return list<array{role: 'user'|'assistant', content: string}>
      */
-    public function history(Conversation $conversation): array
+    public function history(Conversation $conversation, bool $forReply = true): array
     {
         $rows = $conversation->messages()
             ->where('status', 'sent')
@@ -241,11 +276,11 @@ class AiResponder
             }
         }
 
-        // The conversation sent to the AI must start and end with the customer.
+        // The conversation sent to the AI must start with the customer, and for a reply also end with them.
         while ($turns !== [] && $turns[0]['role'] === 'assistant') {
             array_shift($turns);
         }
-        if ($turns !== [] && end($turns)['role'] !== 'user') {
+        if ($forReply && $turns !== [] && end($turns)['role'] !== 'user') {
             return [];
         }
 

@@ -36,6 +36,7 @@ class MetaGraph
         'messages',
         'messaging_postbacks',
         'messaging_referral',
+        'messaging_seen',
     ];
 
     /** Instagram rejects text messages longer than 1000 bytes (UTF-8). */
@@ -57,6 +58,7 @@ class MetaGraph
         'messaging_postbacks',
         'messaging_referrals',
         'message_echoes',
+        'message_reads',
     ];
 
     /** Messenger rejects text messages longer than this. */

@@ -84,7 +84,7 @@ Open `https://inbox.yourdomain.com` and log in.
 4. Add the **Messenger** product. Under **Webhooks**:
    - Callback URL: `https://inbox.yourdomain.com/webhook/meta`
    - Verify token: the same text as `META_VERIFY_TOKEN`
-   - Subscribe to: `messages`, `messaging_postbacks`, `messaging_referrals`, `message_echoes`
+   - Subscribe to: `messages`, `messaging_postbacks`, `messaging_referrals`, `message_echoes`, `message_reads`
 
    The inbox's **Pages** screen shows all these values ready to copy.
 5. In the inbox, open **Pages** → **Connect pages with Facebook**, then select all your pages and allow the permissions.
@@ -131,6 +131,7 @@ Open **AI settings**:
 ### How the auto-reply behaves
 - It waits a few seconds (*Wait before replying*) so a customer who sends "hi" and then "price?" gets one combined answer.
 - It only answers within Messenger's 24-hour window after the customer's last message.
+- Follow-ups (AI settings, off by default): when a customer read the last message but did not answer, the AI writes one follow-up. Needs the webhook fields `message_reads` (Page) and `messaging_seen` (Instagram), and a cron job every 10 minutes: `/usr/local/bin/php ~/luprah.site/metaai/artisan conversations:send-followups >/dev/null 2>&1`
 - Customer names: `php artisan conversations:fill-names` fills in missing Messenger names of recent chats (it also runs on every deploy). Profile pictures need Meta's "Business Asset User Profile Access" feature.
 - When you or a teammate reply (in this inbox or in Meta Business Suite), the AI pauses for that chat for the number of hours you set. You can turn it back on with the switch in the chat header. Automatic greetings set up in Meta (instant replies) do not pause it, once the inbox has seen the same greeting in another chat of the page.
 - If it can't help, it sends your hand-over message, flags the chat **Needs human**, and pauses.
