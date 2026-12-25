@@ -313,7 +313,9 @@ body.dark .theme-toggle .label-light { display: inline; }
 .phone-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .phone-tools[hidden] { display: none; }
 .phone-tools label { display: flex; align-items: center; gap: 6px; margin: 0; cursor: pointer; }
+.phone-tools { flex-wrap: wrap; }
 .phone-tools input { width: auto; margin: 0; }
+.phone-tools select { order: 3; flex: 1 0 100%; margin: 0; padding: 6px 28px 6px 10px; }
 .chip.active { background: var(--primary-soft); border-color: transparent; color: var(--primary); font-weight: 600; }
 .chip-select { width: auto; margin: 0; padding: 5px 26px 5px 11px; }
 
@@ -717,6 +719,8 @@ body.dark .auth-theme-btn .label-light { display: inline; }
     .conv { padding: 9px 8px; gap: 10px; }
     .conv-meta { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(to right, #000 80%, transparent); mask-image: linear-gradient(to right, #000 80%, transparent); }
     .conv-meta > * { flex-shrink: 0; }
+    /* Phone numbers: the salesperson at the end must stay readable. */
+    .conv-list.phones .conv-meta { flex-wrap: wrap; -webkit-mask-image: none; mask-image: none; }
 
     /* A phone header has room for identity only — AI toggle, create-order,
        flag/done/details all move into one "More" menu, like a real

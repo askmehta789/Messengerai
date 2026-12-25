@@ -73,6 +73,13 @@
         </div>
         <div class="phone-tools" id="phone-tools" hidden>
             <label title="Numbers that nobody of your team has opened yet. An AI reply does not count."><input type="checkbox" id="phone-unread"> <span>Unread only (<span data-stat="phone_unread">0</span>)</span></label>
+            <select id="phone-seller" title="Salesperson: the person in the page's sales group">
+                <option value="">All salespeople</option>
+                @foreach ($salespeople as $person)
+                    <option value="{{ $person->id }}">👤 {{ $person->name }}</option>
+                @endforeach
+                <option value="none">Unassigned</option>
+            </select>
             <a class="btn btn-soft btn-sm" id="phone-export" href="{{ route('inbox.phones.export') }}">⬇ Export to Excel</a>
         </div>
         <ul class="conv-list" id="conv-list">

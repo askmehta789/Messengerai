@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Page extends Model
@@ -62,6 +63,25 @@ class Page extends Model
             ->pluck('users.id');
 
         return $members->count() === 1 ? (int) $members->first() : null;
+    }
+
+    /**
+     * The same rule as salespersonFor(), for all pages at once.
+     *
+     * @return Collection<int, object{id: int, name: string}> page id => salesperson; pages without one are left out
+     */
+    public static function salespeople(): Collection
+    {
+        $byGroup = DB::table('group_user')
+            ->join('users', 'users.id', '=', 'group_user.user_id')
+            ->where('users.active', true)
+            ->get(['group_user.group_id', 'users.id', 'users.name'])
+            ->groupBy('group_id')
+            ->filter(fn (Collection $members) => $members->count() === 1)
+            ->map(fn (Collection $members) => $members->first());
+
+        return DB::table('pages')->whereIn('group_id', $byGroup->keys())->pluck('group_id', 'id')
+            ->map(fn ($groupId) => $byGroup[$groupId]);
     }
 
     public function orders(): HasMany

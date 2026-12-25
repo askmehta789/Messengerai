@@ -28,9 +28,11 @@ class InboxController extends Controller
     public function index(Request $request)
     {
         $provider = Setting::get('ai_provider');
+        $pages = Page::visibleTo($request->user())->orderBy('name')->get(['id', 'name', 'picture_url']);
 
         return view('inbox', [
-            'pages' => Page::visibleTo($request->user())->orderBy('name')->get(['id', 'name', 'picture_url']),
+            'pages' => $pages,
+            'salespeople' => Page::salespeople()->only($pages->modelKeys())->unique('id')->sortBy('name'),
             'aiConfigured' => AiResponder::configured() && Setting::get('ai_master_enabled') === '1',
             'aiMasterOff' => AiResponder::configured() && Setting::get('ai_master_enabled') !== '1',
             'aiLabel' => AiResponder::PROVIDERS[$provider] ?? $provider,
@@ -66,9 +68,18 @@ class InboxController extends Controller
 
     public function conversations(Request $request)
     {
+        $stats = $this->stats($request->user());
+        $salespeople = collect();
+        if ($request->query('filter') === 'phone') {
+            $salespeople = Page::salespeople();
+            // Next to "Unread only": the unread numbers within the other chosen filters.
+            $stats['phone_unread'] = $this->filtered($request)->phoneUnseen()->count();
+        }
+
         return response()->json([
-            'conversations' => $this->filtered($request)->limit(200)->get()->map->toListArray(),
-            'stats' => $this->stats($request->user()),
+            'conversations' => $this->filtered($request)->limit(200)->get()
+                ->map(fn (Conversation $c) => $c->toListArray() + ['salesperson' => $salespeople->get($c->page_id)?->name]),
+            'stats' => $stats,
         ]);
     }
 
@@ -77,11 +88,13 @@ class InboxController extends Controller
     {
         $request->query->set('filter', 'phone');
         $chats = $this->filtered($request)->get();
+        $salespeople = Page::salespeople();
 
         $rows = $chats->map(fn (Conversation $c) => [
             $c->phone,
             $c->customer_name,
             $c->page?->name,
+            $salespeople->get($c->page_id)?->name ?? 'Unassigned',
             Conversation::CHANNELS[$c->channel] ?? $c->channel,
             $c->phone_at->format('Y-m-d H:i'),
             $c->phone_seen_at ? 'Read' : 'Unread',
@@ -94,8 +107,8 @@ class InboxController extends Controller
 
         $file = tempnam(sys_get_temp_dir(), 'phones');
         $xlsx->write($file, 'Phone numbers',
-            ['Phone', 'Customer', 'Page', 'Channel', 'Number sent', 'Read or unread', 'Last message', 'Last message at', 'Labels', 'Notes', 'Open chat'],
-            $rows, [0 => 14, 1 => 24, 2 => 24, 3 => 12, 4 => 16, 5 => 14, 6 => 44, 7 => 16, 8 => 18, 9 => 30, 10 => 34]);
+            ['Phone', 'Customer', 'Page', 'Salesperson', 'Channel', 'Number sent', 'Read or unread', 'Last message', 'Last message at', 'Labels', 'Notes', 'Open chat'],
+            $rows, [0 => 14, 1 => 24, 2 => 24, 3 => 16, 4 => 12, 5 => 16, 6 => 14, 7 => 44, 8 => 16, 9 => 18, 10 => 30, 11 => 34]);
 
         return response()->download($file, 'phone-numbers-'.now()->format('Ymd-His').'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -127,6 +140,14 @@ class InboxController extends Controller
         };
         if ($request->query('filter') === 'phone' && $request->boolean('unread')) {
             $query->phoneUnseen();
+        }
+        $seller = (string) $request->query('seller');
+        if ($request->query('filter') === 'phone' && $seller !== '') {
+            // The salesperson of a phone number is the one person in the page's sales group.
+            $salespeople = Page::salespeople();
+            $seller === 'none'
+                ? $query->whereNotIn('page_id', $salespeople->keys())
+                : $query->whereIn('page_id', $salespeople->where('id', (int) $seller)->keys());
         }
         if (in_array($request->query('label'), Conversation::LABELS, true)) {
             $query->whereJsonContains('labels', $request->query('label'));
