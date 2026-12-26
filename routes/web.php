@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\FollowupTrainingController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\OrderController;
@@ -111,6 +112,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/training/chat', [TrainingController::class, 'chat'])->name('training.chat');
         Route::post('/training/examples', [TrainingController::class, 'storeExample'])->name('training.examples.store');
         Route::delete('/training/examples/{example}', [TrainingController::class, 'destroyExample'])->name('training.examples.destroy');
+        Route::get('/training/followups', [FollowupTrainingController::class, 'index'])->name('training.followups');
+        Route::post('/training/followups/rules', [FollowupTrainingController::class, 'rules'])->name('training.followups.rules');
+        Route::post('/training/followups/{message}', [FollowupTrainingController::class, 'store'])->name('training.followups.store');
+        Route::post('/training/followups/{message}/preview', [FollowupTrainingController::class, 'preview'])->name('training.followups.preview');
 
         Route::get('/team', [TeamController::class, 'index'])->name('team.index');
         Route::post('/team', [TeamController::class, 'store'])->name('team.store');

@@ -16,6 +16,8 @@
         </select>
     </div>
 
+    @include('training._tabs')
+
     @unless ($aiConfigured)
         <div class="flash flash-warn">No AI provider is connected yet. <a href="{{ route('settings') }}">Add an API key in AI settings →</a></div>
     @endunless

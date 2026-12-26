@@ -24,6 +24,7 @@ class TrainingController extends Controller
             : $pages->first()?->id;
 
         $examples = AiTrainingExample::with(['page:id,name', 'creator:id,name'])
+            ->replies()
             ->forPage($pageId)
             ->latest('id')
             ->get();
@@ -52,7 +53,7 @@ class TrainingController extends Controller
         $conversation = new Conversation(['page_id' => $page->id]);
         $conversation->setRelation('page', $page);
 
-        $responder = new AiResponder();
+        $responder = new AiResponder;
         $turns = $data['history'] ?? [];
         $turns[] = ['role' => 'user', 'content' => $data['message']];
 

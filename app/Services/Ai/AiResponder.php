@@ -4,6 +4,7 @@ namespace App\Services\Ai;
 
 use App\Models\AiTrainingExample;
 use App\Models\Conversation;
+use App\Models\Message;
 use App\Models\Product;
 use App\Models\Setting;
 use RuntimeException;
@@ -23,6 +24,9 @@ class AiResponder
 
     /** How many learned training examples are sent to the AI. */
     private const TRAINING_EXAMPLES = 25;
+
+    /** How many judged follow-ups are sent to the AI. */
+    private const FOLLOWUP_EXAMPLES = 15;
 
     public const PROVIDERS = [
         'openai' => 'OpenAI (ChatGPT)',
@@ -125,10 +129,12 @@ class AiResponder
     /**
      * One follow-up for a customer who read our last message but did not answer.
      * Null when the AI judges that none is needed.
+     *
+     * @param  Message|null  $before  write it as if this message had not been sent yet (Train AI)
      */
-    public function followUp(Conversation $conversation, ?AiProvider $provider = null): ?AiResult
+    public function followUp(Conversation $conversation, ?AiProvider $provider = null, ?Message $before = null): ?AiResult
     {
-        $messages = $this->history($conversation, false);
+        $messages = $this->history($conversation, false, $before);
         if ($messages === [] || end($messages)['role'] !== 'assistant') {
             return null;
         }
@@ -136,17 +142,19 @@ class AiResponder
         $skip = self::NO_FOLLOWUP;
         $wish = trim((string) Setting::get('followup_message'));
         // A phone number, photo or emoji says nothing about the customer's language.
-        $wrote = $conversation->messages()->where('direction', 'in')->latest('id')->limit(self::HISTORY)->pluck('text')
+        $wrote = $conversation->messages()->where('direction', 'in')
+            ->when($before, fn ($q) => $q->where('id', '<', $before->id))->latest('id')->limit(self::HISTORY)->pluck('text')
             ->contains(fn ($text) => preg_match('/\p{L}/u', (string) $text) === 1);
         $language = $wrote
             ? 'the language and script the customer used'
             : 'the language and script of your own last message, because the customer has not written any words yet';
+        $taught = $this->followupTraining($conversation->page_id);
         $messages[] = ['role' => 'user', 'content' => <<<TEXT
             (Automatic note, not written by the customer: the customer read your last message but has not answered.
             Write one short, friendly follow-up of 1-2 sentences in {$language}.
             Refer to what they asked about and make it easy to answer, for example with one simple question.
             Do not repeat your last message, do not pressure them, do not say that you can see they read it, and use none of the special [..] markers.
-            Example from the business, for the tone only (do not copy its words or its language): "{$wish}"
+            Example from the business, for the tone only (do not copy its words or its language): "{$wish}"{$taught}
             If a follow-up would be unwelcome or pointless, because the customer said no, said goodbye, complained, already ordered, or only thanked you, answer with exactly {$skip})
             TEXT];
 
@@ -154,6 +162,26 @@ class AiResponder
 
         return $result->refused || str_contains($result->text, $skip) || str_contains($result->text, self::HANDOFF)
             || self::clean($result->text) === '' ? null : $result;
+    }
+
+    /** The team's rules for follow-ups and the follow-ups it judged; empty when there are none. */
+    public function followupTraining(?int $pageId): string
+    {
+        $rules = trim((string) Setting::get('followup_instructions'));
+        $text = $rules === '' ? '' : "\nRules of the business for follow-ups (they override everything above in this note):\n{$rules}";
+
+        $examples = AiTrainingExample::followups()->forPage($pageId)
+            ->latest('updated_at')->latest('id')->limit(self::FOLLOWUP_EXAMPLES)->get()->reverse()->values();
+        if ($examples->isEmpty()) {
+            return $text;
+        }
+
+        return $text."\nWhat the business taught you about earlier follow-ups to other customers. Learn the style and when to stay silent; "
+            ."never use the names, products, prices or places in them:\n"
+            .$examples->map(fn ($e, $i) => ($i + 1).". Customer: \"{$e->customer_message}\" We: \"{$e->our_message}\""
+                .($e->wrong_answer ? "\n   Wrong follow-up: \"{$e->wrong_answer}\"" : '')
+                ."\n   Right: ".($e->correct_answer === self::NO_FOLLOWUP ? 'no follow-up, answer '.self::NO_FOLLOWUP : "\"{$e->correct_answer}\""))
+                ->implode("\n");
     }
 
     /** Stable part of the prompt: rules plus the business and page knowledge. */
@@ -202,7 +230,7 @@ class AiResponder
     /** Human-corrected examples for this page, formatted as a few-shot block. */
     public function trainingExamplesPrompt(?int $pageId): string
     {
-        $examples = AiTrainingExample::forPage($pageId)
+        $examples = AiTrainingExample::replies()->forPage($pageId)
             ->latest('id')
             ->limit(self::TRAINING_EXAMPLES)
             ->get()
@@ -286,10 +314,11 @@ class AiResponder
      *
      * @return list<array{role: 'user'|'assistant', content: string}>
      */
-    public function history(Conversation $conversation, bool $forReply = true): array
+    public function history(Conversation $conversation, bool $forReply = true, ?Message $before = null): array
     {
         $rows = $conversation->messages()
             ->where('status', 'sent')
+            ->when($before, fn ($q) => $q->where('id', '<', $before->id))
             ->latest('id')
             ->limit(self::HISTORY)
             ->get()

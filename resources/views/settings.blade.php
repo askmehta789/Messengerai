@@ -149,7 +149,7 @@ If the customer asks the price, tell the price and ask if they want to order.">{
                 </label>
                 <label>Example of your style
                     <input name="followup_message" value="{{ $settings['followup_message'] }}">
-                    <small class="muted">The AI writes its own message about what the customer asked, in their language.</small>
+                    <small class="muted">The AI writes its own message about what the customer asked, in their language. <a href="{{ route('training.followups') }}">Train follow-ups →</a></small>
                 </label>
             </div>
             <p class="muted" style="margin:10px 0 0">Only one per customer until they write again, and only from 8:00 to 21:00. Not sent when the team is handling the chat (AI off or paused, or <b>Needs human</b>) or the customer ordered in the last 3 days. Needs the server cron job (see README).</p>

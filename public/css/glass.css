@@ -251,3 +251,21 @@ body.dark .chat-pane .quick, body.dark .chat-pane .composer-box .btn-soft, body.
 .page-check > span { height: 100%; box-sizing: border-box; border-radius: 14px; }
 .container .flash { border-radius: 14px; margin-bottom: 16px; }
 .groups-grid { margin-bottom: 16px; }
+
+/* ---------- Train AI: follow-ups ---------- */
+.train-tabs { display: flex; gap: 8px; margin: -6px 0 16px; }
+.train-tabs .chip { padding: 8px 16px; text-decoration: none; }
+.page-head > select { width: auto; max-width: 260px; margin: 0; }
+.followup-wrap { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.followup-list, .followup-side { display: grid; gap: 16px; min-width: 0; }
+.followup-wrap .card { margin: 0; }
+.followup-card header, .followup-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.followup-rows { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px 12px; margin: 12px 0; font-size: 13.5px; }
+.followup-rows dt { color: var(--muted); }
+.followup-rows dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.followup-text { font-weight: 600; }
+.followup-taught, .followup-preview { margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; font-size: 13px; background: var(--ok-soft); overflow-wrap: anywhere; }
+.followup-preview { margin: 12px 0 0; background: var(--primary-soft); }
+@media (max-width: 900px) { .followup-wrap { grid-template-columns: minmax(0, 1fr); } }
+.page-limit { margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; background: var(--warn-soft); }
+@media (min-width: 901px) { .train-chat { height: calc(100vh - 270px); } .examples-col { max-height: calc(100vh - 270px); } }
