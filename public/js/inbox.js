@@ -111,7 +111,7 @@
 
     async function loadList() {
         const params = new URLSearchParams({ filter: state.filter, page: state.page, q: state.q, label: state.label, channel: state.channel });
-        const phones = state.filter === 'phone';
+        const phones = ['phone', 'details'].includes(state.filter);
         if (phones && $('#phone-unread').checked) params.set('unread', '1');
         if (phones && $('#phone-seller').value) params.set('seller', $('#phone-seller').value);
         $('#phone-tools').hidden = !phones;
@@ -134,7 +134,7 @@
             const tags = [
                 c.needs_human ? '<span class="tag tag-human">Needs human</span>' : '',
                 c.phone_waiting ? `<span class="tag ${c.phone_new ? 'tag-human' : 'tag-ad'}" title="${c.phone_new ? 'Nobody has opened this chat since the number arrived' : 'Seen by the team'}">📞 ${esc(c.phone)}</span>` : '',
-                state.filter === 'phone' ? `<span class="tag tag-muted" title="Salesperson">👤 ${esc(c.salesperson || 'Unassigned')}</span>` : '',
+                ['phone', 'details'].includes(state.filter) ? `<span class="tag tag-muted" title="Salesperson">👤 ${esc(c.salesperson || 'Unassigned')}</span>` : '',
                 c.ad_id ? '<span class="tag tag-ad">Ad</span>' : '',
                 ...(c.labels || []).map(l => `<span class="tag tag-label" data-label="${esc(l)}">${esc(l)}</span>`),
                 !c.ai_active ? '<span class="tag tag-muted">AI off</span>' : '',
@@ -333,6 +333,8 @@
         c.flag.classList.toggle('on-warn', conv.needs_human);
         c.human.hidden = !conv.needs_human;
         c.phone.hidden = !conv.phone_waiting;
+        c.phoneNote.textContent = conv.gave_details ? 'Also gave a name or address: save the order.' : 'No order yet.';
+        c.phoneOrder.hidden = !conv.gave_details;
         c.phoneLink.textContent = conv.phone || '';
         c.phoneLink.href = `tel:${conv.phone || ''}`;
         c.window.hidden = conv.within_window;

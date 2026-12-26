@@ -26,7 +26,7 @@ class PhoneNumber
         return ! preg_match('/\p{L}/u', $text) && preg_match_all('/\d/', $text) >= 9;
     }
 
-    private static function latinDigits(string $text): string
+    public static function latinDigits(string $text): string
     {
         return strtr($text, array_combine(['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'], range('0', '9')));
     }

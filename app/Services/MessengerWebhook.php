@@ -274,6 +274,7 @@ class MessengerWebhook
         ]);
         $conversation->unread_count++;
         $conversation->rememberPhone($text, $at);
+        $conversation->rememberDetails($text, $at);
 
         $this->needsReply[$conversation->id] = $conversation;
     }
@@ -375,7 +376,7 @@ class MessengerWebhook
             ->where('direction', 'out')
             ->whereNotIn('sender_type', ['business_suite', 'automatic'])
             ->whereIn('status', ['sending', 'sent'])
-            ->where('created_at', '>=', now()->subMinutes(5))
+            ->where('sent_at', '>=', now()->subMinutes(5)) // A retried message keeps its old created_at.
             ->oldest('id')
             ->get();
 

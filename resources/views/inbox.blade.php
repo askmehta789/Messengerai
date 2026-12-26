@@ -61,7 +61,8 @@
             <button class="chip active" data-filter="">Open</button>
             <button class="chip" data-filter="unread">Unread <span class="badge" data-stat="unread" hidden></span></button>
             <button class="chip" data-filter="human">Needs human <span class="badge" data-stat="human" hidden></span></button>
-            <button class="chip" data-filter="phone" title="Customers who sent a phone number and have no order yet">📞 Phone number <span class="badge" data-stat="phone" hidden></span></button>
+            <button class="chip" data-filter="phone" title="Customers who sent only a phone number: call them">📞 Phone number <span class="badge" data-stat="phone" hidden></span></button>
+            <button class="chip" data-filter="details" title="Customers who sent a phone number and a name or address: save their order">📝 Order details <span class="badge" data-stat="details" hidden></span></button>
             <button class="chip" data-filter="ads">Ad replies</button>
             <button class="chip" data-filter="done">Done</button>
             <select id="label-filter" class="chip chip-select" title="Filter by label">
@@ -144,7 +145,8 @@
         <button class="btn btn-ghost btn-sm" data-action="resolve">Mark handled</button>
     </div>
     <div class="banner banner-phone" data-ref="phone" hidden>
-        <span>📞 Phone number from the customer: <a data-ref="phoneLink"></a>. No order yet.</span>
+        <span>📞 Phone number from the customer: <a data-ref="phoneLink"></a>. <span data-ref="phoneNote"></span></span>
+        <button class="btn btn-soft btn-sm" data-action="new-order" data-ref="phoneOrder" hidden>🧾 Create order</button>
         <button class="btn btn-ghost btn-sm" data-action="called">Mark as called</button>
     </div>
     <div class="messages" data-ref="messages"></div>

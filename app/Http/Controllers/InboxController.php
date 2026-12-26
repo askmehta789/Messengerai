@@ -61,8 +61,9 @@ class InboxController extends Controller
             'unread_messenger' => (int) ($unread['messenger'] ?? 0),
             'unread_instagram' => (int) ($unread['instagram'] ?? 0),
             'human' => (clone $conversations)->where('needs_human', true)->count(),
-            'phone' => (clone $conversations)->waitingForCall()->count(),
-            'phone_unread' => (clone $conversations)->phoneUnseen()->count(),
+            'phone' => (clone $conversations)->onlyNumber()->count(),
+            'details' => (clone $conversations)->gaveDetails()->count(),
+            'phone_unread' => (clone $conversations)->onlyNumber()->phoneUnseen()->count(),
         ];
     }
 
@@ -70,7 +71,7 @@ class InboxController extends Controller
     {
         $stats = $this->stats($request->user());
         $salespeople = collect();
-        if ($request->query('filter') === 'phone') {
+        if (self::isPhoneList($request)) {
             $salespeople = Page::salespeople();
             // Next to "Unread only": the unread numbers within the other chosen filters.
             $stats['phone_unread'] = $this->filtered($request)->phoneUnseen()->count();
@@ -86,7 +87,10 @@ class InboxController extends Controller
     /** Excel list of the customers who wait for a call, with the filters chosen in the inbox. */
     public function exportPhones(Request $request, XlsxWriter $xlsx)
     {
-        $request->query->set('filter', 'phone');
+        if (! self::isPhoneList($request)) {
+            $request->query->set('filter', 'phone');
+        }
+        $details = $request->query('filter') === 'details';
         $chats = $this->filtered($request)->get();
         $salespeople = Page::salespeople();
 
@@ -106,13 +110,19 @@ class InboxController extends Controller
         ]);
 
         $file = tempnam(sys_get_temp_dir(), 'phones');
-        $xlsx->write($file, 'Phone numbers',
+        $xlsx->write($file, $details ? 'Order details' : 'Phone numbers',
             ['Phone', 'Customer', 'Page', 'Salesperson', 'Channel', 'Number sent', 'Read or unread', 'Last message', 'Last message at', 'Labels', 'Notes', 'Open chat'],
             $rows, [0 => 14, 1 => 24, 2 => 24, 3 => 16, 4 => 12, 5 => 16, 6 => 14, 7 => 44, 8 => 16, 9 => 18, 10 => 30, 11 => 34]);
 
-        return response()->download($file, 'phone-numbers-'.now()->format('Ymd-His').'.xlsx', [
+        return response()->download($file, ($details ? 'order-details-' : 'phone-numbers-').now()->format('Ymd-His').'.xlsx', [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ])->deleteFileAfterSend();
+    }
+
+    /** The two lists of customers who sent a phone number share their filters and the Excel export. */
+    private static function isPhoneList(Request $request): bool
+    {
+        return in_array($request->query('filter'), ['phone', 'details'], true);
     }
 
     /** The chats that match the filters of the list, newest first. */
@@ -121,7 +131,7 @@ class InboxController extends Controller
         $query = Conversation::visibleTo($request->user())
             ->with('page')
             ->whereNotNull('last_message_at')
-            ->when($request->query('filter') === 'phone', fn ($q) => $q->orderByDesc('phone_at'))
+            ->when(self::isPhoneList($request), fn ($q) => $q->orderByDesc('phone_at'))
             ->orderByDesc('last_message_at');
 
         if ($request->filled('page')) {
@@ -133,16 +143,17 @@ class InboxController extends Controller
         match ($request->query('filter')) {
             'unread' => $query->where('unread_count', '>', 0),
             'human' => $query->where('needs_human', true),
-            'phone' => $query->waitingForCall(),
+            'phone' => $query->onlyNumber(),
+            'details' => $query->gaveDetails(),
             'ads' => $query->whereNotNull('ad_id'),
             'done' => $query->where('status', 'done'),
             default => $query->where('status', '!=', 'done'),
         };
-        if ($request->query('filter') === 'phone' && $request->boolean('unread')) {
+        if (self::isPhoneList($request) && $request->boolean('unread')) {
             $query->phoneUnseen();
         }
         $seller = (string) $request->query('seller');
-        if ($request->query('filter') === 'phone' && $seller !== '') {
+        if (self::isPhoneList($request) && $seller !== '') {
             // The salesperson of a phone number is the one person in the page's sales group.
             $salespeople = Page::salespeople();
             $seller === 'none'

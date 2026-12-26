@@ -108,7 +108,7 @@ class OrderService
      */
     public function fromAi(Conversation $conversation, array $payload): ?Order
     {
-        $phone = trim((string) ($payload['phone'] ?? ''));
+        $phone = trim(PhoneNumber::latinDigits((string) ($payload['phone'] ?? '')));
         $name = trim((string) ($payload['name'] ?? $conversation->customer_name ?? ''));
         if ($name === '' || ! preg_match('/^[0-9+\-\s()]{7,30}$/', $phone)) {
             return null;
