@@ -98,21 +98,16 @@
                     @else
                         <span class="avatar avatar-letter" style="--h:{{ crc32($page->name) % 360 }}">{{ mb_strtoupper(mb_substr($page->name, 0, 1)) }}</span>
                     @endif
-                    <div class="grow">
-                        <h2>{{ $page->name }}</h2>
-                        <span class="muted">{{ $page->conversations_count }} conversations</span>
-                        @if ($page->subscribed)
-                            <span class="tag tag-ok">● Receiving</span>
-                        @else
-                            <span class="tag tag-human">● Not receiving</span>
-                        @endif
+                    <div class="page-title">
+                        <h2 title="{{ $page->name }}">{{ $page->name }}</h2>
+                        <span class="muted">{{ number_format($page->conversations_count) }} {{ Str::plural('conversation', $page->conversations_count) }}</span>
                     </div>
                     <form method="post" action="{{ route('pages.update', $page) }}">
                         @csrf @method('patch')
                         <input type="hidden" name="ai_toggle" value="1">
                         <label class="switch" title="Turn AI auto-reply {{ $page->ai_enabled ? 'off' : 'on' }} for this page">
                             <input type="checkbox" name="ai_enabled" value="1" onchange="this.form.submit()" @checked($page->ai_enabled)>
-                            <span class="switch-label">✨ AI {{ $page->ai_enabled ? 'on' : 'off' }}</span>
+                            <span class="switch-label">AI</span>
                         </label>
                     </form>
                 </div>
@@ -121,20 +116,38 @@
                     <p class="error">{{ $page->last_error }}</p>
                 @endif
 
-                <p class="page-summary">
-                    <span>👥 <strong>{{ $page->users->isEmpty() ? 'Admins only' : $page->users->pluck('name')->join(', ') }}</strong> <a href="{{ route('team.index') }}" class="small">manage</a></span>
-                    <span>🏷️ <strong>{{ $page->group->name ?? 'No group' }}</strong> <a href="{{ route('groups.index') }}" class="small">manage</a></span>
-                    <span><span class="ch-icon ch-instagram"></span>
-                        @if (! \App\Services\MetaGraph::instagramEnabled())
-                            <span class="muted">Instagram is off</span> <a href="#instagram-setup" class="small">how to turn on</a>
-                        @elseif ($page->ig_account_id)
-                            <strong>{{ $page->ig_username ? '@'.$page->ig_username : 'Instagram' }}</strong>
-                            <span class="tag {{ $page->subscribed ? 'tag-ok' : 'tag-human' }}">{{ $page->subscribed ? 'Connected' : 'Not receiving' }}</span>
+                @php $team = $page->users->isEmpty() ? 'Admins only' : $page->users->pluck('name')->join(', '); @endphp
+                <dl class="page-rows">
+                    <dt>Messages</dt>
+                    <dd>
+                        @if ($page->subscribed)
+                            <span class="tag tag-ok">● Receiving</span>
                         @else
-                            <span class="muted">No Instagram linked</span> <a href="#instagram-setup" class="small">how to link</a>
+                            <span class="tag tag-human">● Not receiving</span>
                         @endif
-                    </span>
-                </p>
+                    </dd>
+                    <dd></dd>
+
+                    <dt>Team</dt>
+                    <dd title="{{ $team }}">{{ $team }}</dd>
+                    <dd><a href="{{ route('team.index') }}">Manage</a></dd>
+
+                    <dt>Sales group</dt>
+                    <dd @class(['muted' => ! $page->group]) title="{{ $page->group->name ?? '' }}">{{ $page->group->name ?? 'No group' }}</dd>
+                    <dd><a href="{{ route('groups.index') }}">{{ $page->group ? 'Manage' : 'Add' }}</a></dd>
+
+                    <dt>Instagram</dt>
+                    @if (! \App\Services\MetaGraph::instagramEnabled())
+                        <dd class="muted">Off</dd>
+                        <dd><a href="#instagram-setup">Turn on</a></dd>
+                    @elseif ($page->ig_account_id)
+                        <dd title="{{ $page->ig_username ? '@'.$page->ig_username : 'Instagram' }}">{{ $page->ig_username ? '@'.$page->ig_username : 'Connected' }}</dd>
+                        <dd><span class="tag {{ $page->subscribed ? 'tag-ok' : 'tag-human' }}">{{ $page->subscribed ? 'On' : 'Not receiving' }}</span></dd>
+                    @else
+                        <dd class="muted">Not linked</dd>
+                        <dd><a href="#instagram-setup">Link</a></dd>
+                    @endif
+                </dl>
 
                 <details class="page-advanced">
                     <summary>⚙️ AI knowledge &amp; connection <span class="chev">▾</span></summary>

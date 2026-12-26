@@ -1,0 +1,253 @@
+/* ================= liquid glass =================
+   A layer over app.css: a soft colour backdrop, and see-through panels with a bright edge.
+   Rules to keep:
+   - "backdrop-filter" on an element makes its position:fixed children stick to it instead of the
+     screen. The rail and the chat header hold such menus, so their glass sits on ::before.
+   - Blur only a few large surfaces, never list rows or messages: the team uses ordinary phones.
+   - Text always stands on a mostly solid surface, so it stays easy to read. */
+:root {
+    --bg: #e9eef9;
+    --panel: rgba(255, 255, 255, .66);
+    --panel-2: rgba(255, 255, 255, .5);
+    --solid: #ffffff;
+    --border: rgba(148, 163, 196, .28);
+    --border-strong: rgba(120, 138, 175, .42);
+    --hover: rgba(255, 255, 255, .62);
+    --active: rgba(59, 130, 246, .14);
+    --muted: #526077;
+    --rail: transparent;
+    --rail-hover-bg: rgba(255, 255, 255, .6);
+    --rail-active-bg: rgba(59, 130, 246, .16);
+    --radius: 20px;
+    --field: rgba(255, 255, 255, .72);
+    --edge: rgba(255, 255, 255, .9);
+    --edge-low: rgba(255, 255, 255, .35);
+    --glass: blur(22px) saturate(180%);
+    --glass-shadow: inset 0 1px 0 var(--edge), inset 1px 0 0 var(--edge-low), inset 0 -1px 0 var(--edge-low), 0 10px 34px rgba(46, 66, 120, .13);
+    --glow-1: rgba(96, 165, 250, .5);
+    --glow-2: rgba(167, 139, 250, .42);
+    --glow-3: rgba(45, 212, 191, .34);
+    --glow-4: rgba(251, 182, 206, .4);
+}
+body.dark {
+    --bg: #080d1a;
+    --panel: rgba(24, 34, 60, .62);
+    --panel-2: rgba(255, 255, 255, .055);
+    --solid: #141d33;
+    --border: rgba(148, 170, 220, .16);
+    --border-strong: rgba(148, 170, 220, .28);
+    --hover: rgba(255, 255, 255, .07);
+    --active: rgba(96, 165, 250, .18);
+    --muted: #9db0cc;
+    --rail: transparent;
+    --rail-hover-bg: rgba(255, 255, 255, .08);
+    --rail-active-bg: rgba(96, 165, 250, .2);
+    --field: rgba(255, 255, 255, .07);
+    --edge: rgba(255, 255, 255, .17);
+    --edge-low: rgba(255, 255, 255, .05);
+    --glass-shadow: inset 0 1px 0 var(--edge), inset 1px 0 0 var(--edge-low), 0 12px 38px rgba(0, 0, 0, .42);
+    --glow-1: rgba(37, 99, 235, .42);
+    --glow-2: rgba(124, 58, 237, .36);
+    --glow-3: rgba(13, 148, 136, .28);
+    --glow-4: rgba(190, 24, 93, .2);
+}
+
+/* The colours that shine through the glass. A fixed layer, so scrolling does not repaint it. */
+body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(46vw 46vw at 8% 4%, var(--glow-1), transparent 70%),
+        radial-gradient(42vw 42vw at 94% 12%, var(--glow-2), transparent 70%),
+        radial-gradient(48vw 48vw at 78% 98%, var(--glow-3), transparent 70%),
+        radial-gradient(40vw 40vw at 18% 96%, var(--glow-4), transparent 70%),
+        var(--bg);
+}
+/* Scrollbars and checkboxes follow the theme chosen here, not the one of the computer. */
+html { background: var(--bg); color-scheme: light; }
+html:has(body.dark) { color-scheme: dark; }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+body { background: transparent; }
+
+/* ---------- glass surfaces ---------- */
+.card, .product-card, .inbox-head, .list-pane, .chat-pane, .details-pane, .bulk-bar, .install-banner, .auth-feature, .auth-theme-btn {
+    background: var(--panel); border: 1px solid var(--border);
+    -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
+    box-shadow: var(--glass-shadow);
+}
+.rail { background: none; border: none; }
+.rail::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: var(--panel); border: 1px solid var(--border);
+    -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); box-shadow: var(--glass-shadow);
+}
+/* A card inside a card needs no second blur. */
+.card .card, .card .product-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Menus and windows float over text: nearly solid. */
+dialog, .rail-more-sheet, .chat-menu-sheet, [data-tip]:hover::after { --panel: color-mix(in srgb, var(--solid) 94%, transparent); --panel-2: color-mix(in srgb, var(--solid) 80%, var(--bg)); }
+dialog { border: 1px solid var(--border); border-radius: 24px; }
+dialog::backdrop { background: rgba(15, 23, 42, .28); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+select option { background: var(--solid); color: var(--text); }
+
+/* ---------- controls ---------- */
+input, select, textarea { background: var(--field); border-color: var(--border-strong); border-radius: 12px; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 22%, transparent); }
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--solid) inset; box-shadow: 0 0 0 1000px var(--solid) inset;
+}
+.search input, .list-tools select { background: var(--field); border-color: var(--border); }
+
+.btn { border-radius: 999px; transition: background .15s, transform .15s, box-shadow .15s; }
+.btn:not(:disabled):hover { transform: translateY(-1px); }
+.btn:active { transform: scale(.97); }
+.btn-primary {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 84%, #fff), var(--primary-dark));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 6px 16px color-mix(in srgb, var(--primary) 32%, transparent);
+}
+body.dark .btn-primary { background: linear-gradient(180deg, #4d8ff7, #2563eb); }
+.btn-ghost, .btn-danger { background: var(--field); box-shadow: inset 0 1px 0 var(--edge); }
+
+.chip, .stat, .ai-pill, .status-tabs a.active { box-shadow: inset 0 1px 0 var(--edge); }
+.chip { background: var(--field); border-color: var(--border); }
+.chip:hover { background: var(--hover); }
+.chip.active { background: var(--active); border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.stat { border-radius: 14px; }
+
+/* ---------- navigation ---------- */
+.rail-nav a, .rail-btn, .rail-nav summary { border-radius: 16px; transition: background .15s, color .15s; }
+.rail-nav a.active, .rail-nav summary.active { box-shadow: inset 0 1px 0 var(--edge), inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent); }
+.rail-logo { background: var(--solid); }
+body.dark .rail-logo { background: #fff; }
+
+/* ---------- inbox: separate floating panes ---------- */
+.inbox { background: none; }
+.conv { border-radius: 14px; }
+.chat-pane { overflow: hidden; }
+.chat-head {
+    position: relative; z-index: 3; background: none; --wa-header-text: var(--text); --wa-header-sub: var(--muted);
+    border-bottom: 1px solid var(--border);
+}
+.chat-head::before {
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--solid) 72%, transparent), color-mix(in srgb, var(--solid) 48%, transparent));
+}
+.chat-head .back:hover, .chat-head-tools .icon-btn:hover, .chat-menu-btn:hover { background: var(--hover); }
+.chat-head .switch { background: var(--field); border-color: var(--border); }
+.chat-head .order-btn { background: var(--purple-soft); color: var(--purple); }
+body.dark .chat-head .order-btn { color: #b9a5fb; }
+.chat-pane { --wa-wallpaper: rgba(255, 255, 255, .16); --wa-out: #d6f5dd; }
+body.dark .chat-pane { --wa-wallpaper: rgba(6, 11, 24, .28); --wa-out: #0b5a4c; --wa-in: #22304d; }
+.chat-pane .bubble { border-radius: 18px; }
+.chat-pane .banner-ad { background: var(--panel-2); }
+.chat-pane .composer { background: color-mix(in srgb, var(--solid) 55%, transparent); }
+.chat-pane .composer-box, body.dark .chat-pane .composer-box { background: var(--field); filter: none; border: 1px solid var(--border); border-radius: 22px; }
+.composer-box textarea { background: none; }
+
+@media (min-width: 761px) {
+    .rail { inset: 12px auto 12px 12px; border-radius: 26px; }
+    .has-rail { padding-left: 96px; }
+    .inbox-page .main { padding: 12px 12px 12px 0; gap: 12px; }
+    .inbox-head { border-radius: 22px; }
+    .inbox { gap: 12px; }
+    .list-pane, .chat-pane, .details-pane { border-radius: 22px; }
+}
+@media (min-width: 761px) and (max-width: 1199px) {
+    .details-pane { top: 12px; right: 12px; bottom: 12px; }
+}
+@media (max-width: 1199px) {
+    /* Slides over the chat, so it has to hide what is below. */
+    .details-pane { background: color-mix(in srgb, var(--solid) 93%, transparent); }
+}
+@media (max-width: 760px) {
+    :root { --glass: blur(16px) saturate(170%); }
+    .rail { left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); height: var(--nav-h); padding: 6px; border-radius: 26px; box-shadow: none; border: none; }
+    :root { --nav-h: 62px; }
+    .has-rail { padding-bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }
+    .inbox-page .main { height: calc(100vh - var(--nav-h) - 16px - env(safe-area-inset-bottom)); }
+    .rail-more-sheet { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px); }
+    .rail-nav a.active, .rail-nav summary.active { box-shadow: none; }
+    .inbox-head, .list-pane, .chat-pane { border-width: 0; box-shadow: none; border-radius: 0; }
+    .inbox-head { border-bottom-width: 1px; }
+}
+
+/* ---------- login ---------- */
+.auth-promo, .auth-form-side { background: none; }
+@media (min-width: 761px) {
+    .auth-form {
+        max-width: 420px; padding: 34px 30px; border-radius: 28px; background: var(--panel); border: 1px solid var(--border);
+        -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass); box-shadow: var(--glass-shadow);
+    }
+}
+
+/* ---------- people and browsers that need solid surfaces ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root { --panel: rgba(255, 255, 255, .94); }
+    body.dark { --panel: rgba(20, 29, 51, .96); }
+}
+@media (prefers-reduced-transparency: reduce) {
+    :root { --panel: #ffffff; --panel-2: #f5f7fb; --field: #ffffff; --glass: none; }
+    body.dark { --panel: #141d33; --panel-2: #1a2540; --field: #1a2540; }
+}
+@media (prefers-reduced-motion: reduce) { .btn:not(:disabled):hover, .btn:active { transform: none; } }
+@media (max-width: 760px) {
+    /* Whole-screen panes on a phone: the colours behind are soft already, so save the blur.
+       It also keeps the "More" menu of the chat header attached to the screen. */
+    .list-pane, .chat-pane, .details-pane { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Small coloured labels in dark mode: brighter text, so it is readable on glass. */
+body.dark .btn-soft, body.dark .chat-menu-sheet .order-btn { color: #bfaefc; }
+body.dark .tag-human, body.dark .btn-danger { color: #fca5a5; }
+body.dark .ai-pill.on, body.dark .stat-warn .stat-num, body.dark .stat-label { filter: brightness(1.25); }
+body.dark .ai-pill.off, body.dark .banner-warn > span { color: #fbbf24; }
+body.dark .chat-pane .quick, body.dark .chat-pane .composer-box .btn-soft, body.dark .chat-pane .ai-chip { color: #5eead4; }
+@media (max-width: 760px) {
+    .banner-phone { flex-wrap: wrap; }
+    .banner-phone > span { flex-basis: 100%; }
+    .banner-phone .btn { flex: 1; }
+    .rail::before { background: color-mix(in srgb, var(--solid) 80%, transparent); }
+}
+
+/* ---------- Pages screen: the same rows and columns on every card ---------- */
+.steps { gap: 16px; }
+.step { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; box-shadow: inset 0 1px 0 var(--edge); }
+.step b { flex: none; width: 28px; height: 28px; margin: 0; }
+.step p { margin: 1px 0 0; }
+.bulk-bar { border-radius: 18px; padding: 10px 14px; margin-bottom: 16px; }
+.bulk-bar input[type="search"] { border-radius: 999px; }
+
+.pages-grid { align-items: start; }
+.pages-grid .page-card { padding: 18px; }
+.pages-grid .page-card-head { display: grid; grid-template-columns: 18px 44px minmax(0, 1fr) auto; gap: 12px; margin: 0; min-height: 60px; }
+.pages-grid .page-pick { position: static; align-self: center; }
+.pages-grid .page-card-head .avatar { width: 44px; height: 44px; }
+.page-title h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 15px; line-height: 1.3; margin: 0; overflow: hidden; overflow-wrap: anywhere; }
+.page-title .muted { font-size: 12.5px; }
+.pages-grid .page-card-head form, .pages-grid .page-card-head .switch { margin: 0; }
+.page-card > .error { margin: 12px 0 0; font-size: 13px; }
+
+.page-rows { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; margin: 14px 0 0; font-size: 13px; }
+.page-rows > * { display: flex; align-items: center; min-height: 36px; margin: 0; border-top: 1px solid var(--border); }
+.page-rows dt { color: var(--muted); }
+.page-rows dd { font-weight: 600; }
+.page-rows dd.muted { font-weight: 500; }
+.page-rows dt + dd { display: block; line-height: 36px; padding-right: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-rows dd + dd { justify-content: flex-end; }
+.page-rows .tag { display: inline-block; line-height: 1.5; vertical-align: middle; }
+.pages-grid .page-advanced { margin: 0; padding-top: 14px; }
+.pages-grid .advanced-body .row { gap: 8px; }
+@media (max-width: 760px) {
+    .steps { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .step { padding: 12px; }
+    .bulk-bar { position: static; }
+    .bulk-bar input[type="search"], .bulk-bar #bulk-open { width: 100%; }
+    .bulk-bar .grow { display: none; }
+    .bulk-bar #bulk-count { flex: 1; text-align: right; }
+}
+
+/* Groups, Team and Train AI: even tiles and gaps. */
+.pages-grid { margin-bottom: 16px; }
+.pages-grid .group-card .page-card-head, .group-card .page-card-head { display: flex; min-height: 0; margin-bottom: 14px; }
+.page-check > span { height: 100%; box-sizing: border-box; border-radius: 14px; }
+.container .flash { border-radius: 14px; margin-bottom: 16px; }
+.groups-grid { margin-bottom: 16px; }
