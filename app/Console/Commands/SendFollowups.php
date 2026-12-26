@@ -49,6 +49,11 @@ class SendFollowups extends Command
             if (! $conversation?->page || ! $conversation->aiActive()) {
                 continue;
             }
+            // Meta restricts this page: automatic extra messages rest, answers to customers do not.
+            // Not claimed, so the follow-up can still go out when the pause ends in time.
+            if ($conversation->page->followupsPausedUntil()) {
+                continue;
+            }
             // Claim it first: a second run, or an answer that just came in, must not lead to an extra message.
             if (! Conversation::whereKey($id)->dueForFollowup($minutes)->update(['followup_sent_at' => now()])) {
                 continue;

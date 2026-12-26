@@ -97,6 +97,10 @@ class ReplySender
                 'error_details' => $e instanceof MetaApiException ? $e->details : null,
             ]);
 
+            if ($e instanceof MetaApiException && $e->isRestriction()) {
+                $conversation->page->update(['restricted_at' => now()]);
+            }
+
             return $message;
         }
 

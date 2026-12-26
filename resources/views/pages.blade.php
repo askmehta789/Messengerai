@@ -112,6 +112,9 @@
                     </form>
                 </div>
 
+                @if ($page->followupsPausedUntil())
+                    <p class="page-limit">Follow-ups off until {{ $page->followupsPausedUntil()->format('j M, H:i') }}. AI replies continue.</p>
+                @endif
                 @if ($page->last_error)
                     <p class="error">{{ $page->last_error }}</p>
                 @endif
@@ -120,7 +123,9 @@
                 <dl class="page-rows">
                     <dt>Messages</dt>
                     <dd>
-                        @if ($page->subscribed)
+                        @if ($page->subscribed && $page->followupsPausedUntil())
+                            <span class="tag tag-human" title="Meta temporarily restricts sending from this page. AI replies continue; follow-ups start again {{ $page->followupsPausedUntil()->format('j M, H:i') }} if Meta refuses nothing more.">● Limited by Meta</span>
+                        @elseif ($page->subscribed)
                             <span class="tag tag-ok">● Receiving</span>
                         @else
                             <span class="tag tag-human">● Not receiving</span>

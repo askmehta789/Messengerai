@@ -7,14 +7,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Page extends Model
 {
+    /** How long follow-ups rest after Meta last refused a message because of a restriction. */
+    public const RESTRICTION_HOURS = 24;
+
     protected $fillable = [
         'page_id', 'name', 'access_token', 'picture_url', 'ai_enabled', 'group_id',
-        'ai_instructions', 'subscribed', 'last_error',
+        'ai_instructions', 'subscribed', 'last_error', 'restricted_at',
         'ig_account_id', 'ig_username', 'ig_picture_url',
     ];
 
@@ -31,6 +35,7 @@ class Page extends Model
             'access_token' => 'encrypted',
             'ai_enabled' => 'boolean',
             'subscribed' => 'boolean',
+            'restricted_at' => 'datetime',
         ];
     }
 
@@ -111,6 +116,14 @@ class Page extends Model
             && Setting::get('ai_master_enabled') === '1'
             && Setting::aiScheduleAllowsNow()
             && (! $this->group || $this->group->ai_enabled);
+    }
+
+    /** When follow-ups start again after a restriction by Meta; null when the page is not restricted. */
+    public function followupsPausedUntil(): ?Carbon
+    {
+        $until = $this->restricted_at?->copy()->addHours(self::RESTRICTION_HOURS);
+
+        return $until?->isFuture() ? $until : null;
     }
 
     /** Pages a user may see. */

@@ -20,11 +20,17 @@ class ReplyRetrier
     /** Chats handled in one run; the rest wait for the next run. */
     private const CHATS_PER_RUN = 40;
 
+    /** Minutes between two tries on a page that Meta restricts, so that retries do not add to the problem. */
+    private const RESTRICTED_WAIT = 30;
+
     /** Meta error codes that can pass by themselves: temporary trouble, rate limits, refused permission. */
     private const PASSING_CODES = [1, 2, 4, 10, 32, 613, 1200];
 
     /** Code 10 with these subcodes means the 24-hour window has closed. */
     private const WINDOW_SUBCODES = [2018065, 2018278];
+
+    /** @var array<int, true> pages that Meta restricted during this run */
+    private array $resting = [];
 
     public function __construct(private ReplySender $sender) {}
 
@@ -32,6 +38,7 @@ class ReplyRetrier
     public function run(): array
     {
         $done = ['sent' => 0, 'flagged' => 0];
+        $this->resting = [];
 
         $ids = Conversation::where('status', '!=', 'done')
             ->where('last_customer_message_at', '>', now()->subHours(24))
@@ -83,10 +90,19 @@ class ReplyRetrier
             return $this->giveUp($conversation, $messages);
         }
 
+        $page = $conversation->page;
+        if (isset($this->resting[$page->id])
+            || ($page->followupsPausedUntil() && $messages->max('sent_at')->gt(now()->subMinutes(self::RESTRICTED_WAIT)))) {
+            return null;
+        }
+
         $messages->each->increment('retries');
         foreach ($messages as $message) {
             if ($this->sender->retry($conversation, $message)) {
                 continue;
+            }
+            if ((int) ($message->error_details['subcode'] ?? 0) === MetaApiException::RESTRICTED) {
+                $this->resting[$page->id] = true;
             }
 
             return $message->retries >= self::MAX_RETRIES || ! self::canPass($message)
