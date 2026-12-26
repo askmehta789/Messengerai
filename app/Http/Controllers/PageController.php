@@ -121,6 +121,9 @@ class PageController extends Controller
         if ($request->has('ai_toggle')) {
             $data['ai_enabled'] = $request->boolean('ai_enabled');
         }
+        if ($request->has('followups_toggle')) {
+            $data['followups_enabled'] = $request->boolean('followups_enabled');
+        }
         $page->update($data);
 
         return back()->with('status', "Saved settings for {$page->name}.");

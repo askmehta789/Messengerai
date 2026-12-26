@@ -56,6 +56,23 @@ class FollowupTrainingController extends Controller
         return back()->with('status', 'Saved. The AI follows these rules from the next follow-up on.');
     }
 
+    /** Follow-ups on or off: for one page, or the main switch for all pages. */
+    public function toggle(Request $request)
+    {
+        $data = $request->validate([
+            'on' => ['required', 'boolean'],
+            'page' => ['nullable', 'integer', 'exists:pages,id'],
+        ]);
+
+        if (isset($data['page'])) {
+            Page::whereKey($data['page'])->update(['followups_enabled' => $data['on']]);
+        } else {
+            Setting::put('followup_enabled', $data['on'] ? '1' : '0');
+        }
+
+        return response()->json(['ok' => true]);
+    }
+
     /** Save a judgement: this follow-up was good, should have been different, or should not have been sent. */
     public function store(Request $request, Message $message)
     {

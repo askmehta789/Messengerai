@@ -60,6 +60,10 @@
         </section>
 
         <aside class="followup-side">
+            <div class="card">
+                @include('training._followup-switches', ['title' => 'Automatic follow-ups'])
+            </div>
+
             <form class="card" method="post" action="{{ route('training.followups.rules') }}">
                 @csrf
                 <h2><span class="card-icon">📏</span> Rules for follow-ups</h2>

@@ -269,3 +269,17 @@ body.dark .chat-pane .quick, body.dark .chat-pane .composer-box .btn-soft, body.
 @media (max-width: 900px) { .followup-wrap { grid-template-columns: minmax(0, 1fr); } }
 .page-limit { margin: 12px 0 0; padding: 8px 12px; border-radius: 12px; font-size: 12.5px; background: var(--warn-soft); }
 @media (min-width: 901px) { .train-chat { height: calc(100vh - 270px); } .examples-col { max-height: calc(100vh - 270px); } }
+
+/* ---- follow-up switches ---- */
+.switch-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch-head h2 { margin: 0; }
+.switch-head .switch, .switch-row .switch, .switch-bare { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+#switch-search { width: 100%; margin: 4px 0 8px; }
+.switch-list { max-height: 340px; overflow-y: auto; }
+#settings-form .switch-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 28px; }
+.switch-row { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 40px; margin: 0; border-top: 1px solid var(--border); cursor: pointer; }
+.switch-row[hidden] { display: none; }
+.switch-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.all-off .switch-list { opacity: .5; }
+.pages-grid .page-card .page-rows form { display: flex; margin: 0; }
+.page-rows label.switch-bare { margin: 0; }

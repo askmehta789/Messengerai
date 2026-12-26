@@ -137,11 +137,8 @@ If the customer asks the price, tell the price and ask if they want to order.">{
         </div>
 
         <div class="card">
-            <h2><span class="card-icon">🔔</span> Follow-up messages</h2>
-            <label class="check" style="margin-bottom:14px">
-                <input type="checkbox" name="followup_enabled" value="1" @checked($settings['followup_enabled'] === '1')>
-                Let the AI send one follow-up when a customer read the last message but did not answer
-            </label>
+            @include('training._followup-switches', ['title' => 'Follow-up messages'])
+            <p class="muted" style="margin:14px 0">The AI sends one follow-up when a customer read the last message but did not answer. The switches save at once.</p>
             <div class="grid-2">
                 <label>How long after they read it (minutes)
                     <input type="number" name="followup_after_minutes" min="5" max="1440" value="{{ $settings['followup_after_minutes'] }}">

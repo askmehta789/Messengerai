@@ -114,6 +114,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('/training/examples/{example}', [TrainingController::class, 'destroyExample'])->name('training.examples.destroy');
         Route::get('/training/followups', [FollowupTrainingController::class, 'index'])->name('training.followups');
         Route::post('/training/followups/rules', [FollowupTrainingController::class, 'rules'])->name('training.followups.rules');
+        Route::patch('/training/followups/switch', [FollowupTrainingController::class, 'toggle'])->name('training.followups.switch');
         Route::post('/training/followups/{message}', [FollowupTrainingController::class, 'store'])->name('training.followups.store');
         Route::post('/training/followups/{message}/preview', [FollowupTrainingController::class, 'preview'])->name('training.followups.preview');
 

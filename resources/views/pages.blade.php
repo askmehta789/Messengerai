@@ -21,6 +21,7 @@
 
     @php
         $connected = $pages->isNotEmpty();
+        $followupsOn = \App\Models\Setting::get('followup_enabled') === '1';
         $receiving = $pages->where('subscribed', true)->isNotEmpty();
     @endphp
     <div class="steps">
@@ -132,6 +133,22 @@
                         @endif
                     </dd>
                     <dd></dd>
+
+                    <dt>Follow-ups</dt>
+                    <dd @class(['muted' => ! $followupsOn || ! $page->followups_enabled])>{{ ! $followupsOn ? 'Off for all pages' : ($page->followups_enabled ? 'On' : 'Off') }}</dd>
+                    <dd>
+                        @if ($followupsOn)
+                            <form method="post" action="{{ route('pages.update', $page) }}">
+                                @csrf @method('patch')
+                                <input type="hidden" name="followups_toggle" value="1">
+                                <label class="switch switch-bare" title="Turn automatic follow-ups {{ $page->followups_enabled ? 'off' : 'on' }} for this page">
+                                    <input type="checkbox" name="followups_enabled" value="1" onchange="this.form.submit()" @checked($page->followups_enabled) aria-label="Follow-ups for {{ $page->name }}">
+                                </label>
+                            </form>
+                        @else
+                            <a href="{{ route('training.followups') }}">Turn on</a>
+                        @endif
+                    </dd>
 
                     <dt>Team</dt>
                     <dd title="{{ $team }}">{{ $team }}</dd>

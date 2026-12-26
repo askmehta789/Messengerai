@@ -44,9 +44,18 @@ class SendFollowups extends Command
             if ($sent >= (int) $this->option('limit')) {
                 break;
             }
+            // A run can take minutes: switching follow-ups off stops it at the next chat.
+            Setting::flushCache();
+            if (Setting::get('followup_enabled') !== '1') {
+                break;
+            }
             $conversation = Conversation::with('page')->find($id);
             // Chats the team is handling (AI off or paused) are left to the team.
             if (! $conversation?->page || ! $conversation->aiActive()) {
+                continue;
+            }
+            // Switched off for this page. Not claimed, so it can still go out when switched on in time.
+            if (! $conversation->page->followups_enabled) {
                 continue;
             }
             // Meta restricts this page: automatic extra messages rest, answers to customers do not.
