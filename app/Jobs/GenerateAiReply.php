@@ -3,13 +3,14 @@
 namespace App\Jobs;
 
 use App\Models\Conversation;
-use App\Models\Product;
 use App\Models\Setting;
 use App\Services\Ai\AiResponder;
 use App\Services\CheckoutService;
 use App\Services\MetaGraph;
 use App\Services\OrderService;
 use App\Services\PhoneNumber;
+use App\Services\PhotoRequest;
+use App\Services\ProductPhotos;
 use App\Services\ReplySender;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -67,8 +68,8 @@ class GenerateAiReply implements ShouldQueue
 
             // What the customer wrote since our last message, before our answer is added.
             $answered = (int) $conversation->messages()->where('direction', 'out')->where('sender_type', '!=', 'automatic')->max('id');
-            $sentNumber = $conversation->messages()->where('direction', 'in')->where('id', '>', $answered)->pluck('text')
-                ->contains(fn ($text) => PhoneNumber::isOnlyNumber($text));
+            $wrote = $conversation->messages()->where('direction', 'in')->where('id', '>', $answered)->pluck('text');
+            $sentNumber = $wrote->contains(fn ($text) => PhoneNumber::isOnlyNumber($text));
 
             $result = $responder->reply($conversation);
             $handoff = $result->refused || $result->text === '' || str_contains($result->text, AiResponder::HANDOFF);
@@ -102,16 +103,14 @@ class GenerateAiReply implements ShouldQueue
             }
 
             // Send product photos/videos the AI asked for, up to 3 per product.
-            $products = Product::forPage($conversation->page_id)
-                ->where('active', true)
-                ->whereIn('id', AiResponder::mediaRequests($result->text))
-                ->with('media')
-                ->get();
-            foreach ($products as $product) {
-                foreach ($product->media->take(3) as $media) {
-                    $sender->sendMedia($conversation, $media->type, $media->url(), 'ai');
-                }
+            $photos = app(ProductPhotos::class);
+            $wanted = AiResponder::mediaRequests($result->text);
+            $kind = null;
+            // The customer asked to see it, but the AI forgot the photo.
+            if ($wanted === [] && ! $handoff && ! $order && ($kind = $wrote->map(fn ($text) => PhotoRequest::in($text))->filter()->last())) {
+                $wanted = array_filter([$photos->only($conversation, $kind)]);
             }
+            $photos->send($conversation, $wanted, $kind);
 
             if ($handoff) {
                 $conversation->update(['needs_human' => true]);

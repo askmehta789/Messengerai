@@ -175,6 +175,12 @@ class Conversation extends Model
     }
 
     /** Pause the AI because a human took over. Hours <= 0 means until resumed manually. */
+    /** The AI is on for this chat, but rests because a person took over. */
+    public function aiPaused(): bool
+    {
+        return $this->ai_enabled && $this->page->aiAllowed() && $this->ai_paused_until !== null && $this->ai_paused_until->isFuture();
+    }
+
     public function pauseAi(int $hours): void
     {
         if ($hours > 0) {

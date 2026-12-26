@@ -210,7 +210,7 @@ class AiResponder
         - Use only the business information below for prices, offers, stock, delivery and policies. Never invent prices, discounts, phone numbers or promises.
         - If the customer asks something the information below does not answer, asks to talk to a person, wants to complain, or is placing a complicated order, reply politely that a team member will help them, and put {$handoff} at the very end of your message.
         - When the customer shows buying interest, guide them to the next step described in the business information (for example asking for their phone number or address).
-        - When the customer asks to see a product (photo, picture, video, "photo pathaunus", "dekhaunus") and that product has photos in the product list, add [SEND_MEDIA:<product number>] at the end of your message, for example [SEND_MEDIA:12]. Its photos are then sent automatically, so do not say you cannot send photos. Use at most two of these per reply.
+        - When the customer asks to see a product (photo, picture, video, "photo pathaunus", "dekhaunus") and that product has photos in the product list, add [SEND_MEDIA:<product number>] at the end of your message, for example [SEND_MEDIA:12]. Its photos are then sent automatically, so do not say you cannot send photos. Use at most two of these per reply. Also add it when the customer says yes after you offered a photo, and whenever you write that you are sending one. "Pic" with a number ("2 pic", "1 pic chahiyo") means pieces, not pictures.
         {$orderInstructions}
 
         Business information and rules:

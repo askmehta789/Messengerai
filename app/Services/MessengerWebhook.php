@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\GenerateAiReply;
+use App\Jobs\SendAskedPhoto;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\Page;
@@ -76,6 +77,10 @@ class MessengerWebhook
             }
             if ($conversation->aiActive()) {
                 GenerateAiReply::dispatchAfterResponse($conversation->id);
+            } elseif ($conversation->aiPaused()) {
+                if ($kind = PhotoRequest::in($conversation->last_message_text)) {
+                    SendAskedPhoto::dispatchAfterResponse($conversation->id, $kind);
+                }
             } elseif ($conversation->ai_enabled && $conversation->page->ai_enabled && ! Setting::aiScheduleAllowsNow()) {
                 // The AI is otherwise on, just outside its scheduled hours: flag it for a human.
                 $conversation->update(['needs_human' => true]);
