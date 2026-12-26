@@ -610,7 +610,14 @@ class MetaGraph
 
         if ($res->failed()) {
             $message = $res->json('error.message') ?? $res->body();
-            throw new RuntimeException("Meta API error: {$message}");
+            throw new MetaApiException("Meta API error: {$message}", array_filter([
+                'code' => $res->json('error.code'),
+                'subcode' => $res->json('error.error_subcode'),
+                'type' => $res->json('error.type'),
+                'user_message' => $res->json('error.error_user_msg'),
+                'trace' => $res->json('error.fbtrace_id'),
+                'http' => $res->status(),
+            ], fn ($v) => $v !== null));
         }
 
         return $res->json() ?? [];

@@ -49,6 +49,28 @@ class ReplySender
         });
     }
 
+    /** Send a refused message once more, in place of the failed one. Returns whether Meta accepted it. */
+    public function retry(Conversation $conversation, Message $message): bool
+    {
+        if (! $conversation->withinReplyWindow()) {
+            return false;
+        }
+
+        $media = $message->attachments[0] ?? null;
+        $message->update(['status' => 'sending', 'sent_at' => now()]);
+        $this->transmit($conversation, $message, $message->text ?? '['.$media['type'].']', fn () => $message->text !== null
+            ? ($this->graph->sendText($conversation->page, $conversation->psid, $message->text, $conversation->channel)[0] ?? null)
+            : $this->graph->sendAttachment($conversation->page, $conversation->psid, $media['type'], $media['url'], $conversation->channel));
+
+        if ($message->status !== 'sent') {
+            return false;
+        }
+        // "Read" was about older messages; the follow-up waits until the customer reads this one.
+        $conversation->update(['read_at' => null]);
+
+        return true;
+    }
+
     /** @param callable(): ?string $send returns the Messenger/Instagram message id */
     private function deliver(Conversation $conversation, array $attrs, string $preview, callable $send): Message
     {
@@ -60,21 +82,31 @@ class ReplySender
         // call returns, and the webhook must recognise it as ours (Instagram echoes carry no app id).
         $message = $conversation->messages()->create($attrs + ['status' => 'sending']);
 
+        return $this->transmit($conversation, $message, $preview, $send);
+    }
+
+    /** @param callable(): ?string $send returns the Messenger/Instagram message id */
+    private function transmit(Conversation $conversation, Message $message, string $preview, callable $send): Message
+    {
         try {
             $mid = $send();
         } catch (RuntimeException $e) {
-            $message->update(['status' => 'failed', 'error' => $e->getMessage()]);
+            $message->update([
+                'status' => 'failed',
+                'error' => $e->getMessage(),
+                'error_details' => $e instanceof MetaApiException ? $e->details : null,
+            ]);
 
             return $message;
         }
 
         // The echo may already have claimed this record and set the mid; never store a mid twice.
         $taken = $mid && Message::where('mid', $mid)->whereKeyNot($message->id)->exists();
-        $message->refresh()->update(['mid' => $taken ? $message->mid : ($mid ?? $message->mid), 'status' => 'sent']);
+        $message->refresh()->update(['mid' => $taken ? $message->mid : ($mid ?? $message->mid), 'status' => 'sent', 'error' => null]);
 
         $conversation->update([
             'last_message_text' => $preview,
-            'last_message_from' => $attrs['sender_type'],
+            'last_message_from' => $message->sender_type,
             'last_message_at' => now(),
             'unread_count' => 0,
         ]);

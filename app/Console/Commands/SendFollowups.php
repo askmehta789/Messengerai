@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Conversation;
 use App\Models\Setting;
 use App\Services\Ai\AiResponder;
+use App\Services\ReplyRetrier;
 use App\Services\ReplySender;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -22,12 +23,16 @@ class SendFollowups extends Command
 
     private const UNTIL_HOUR = 21;
 
-    protected $signature = 'conversations:send-followups {--limit=20 : most follow-ups to send in one run}';
+    protected $signature = 'conversations:send-followups {--limit=40 : most follow-ups to send in one run}';
 
     protected $description = 'Send one AI follow-up to customers who read the last message but did not answer';
 
-    public function handle(ReplySender $sender, AiResponder $responder): int
+    public function handle(ReplySender $sender, AiResponder $responder, ReplyRetrier $retrier): int
     {
+        // Runs day and night, also with follow-ups off: these customers are waiting for an answer.
+        $retried = $retrier->run();
+        $this->info("Refused replies: {$retried['sent']} sent now, {$retried['flagged']} left to the team.");
+
         if (Setting::get('followup_enabled') !== '1' || now()->hour < self::FROM_HOUR || now()->hour >= self::UNTIL_HOUR) {
             return self::SUCCESS;
         }

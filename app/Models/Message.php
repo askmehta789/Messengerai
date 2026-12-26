@@ -12,7 +12,7 @@ class Message extends Model
 
     protected $fillable = [
         'conversation_id', 'mid', 'direction', 'sender_type', 'text', 'attachments',
-        'user_id', 'status', 'error', 'ai_provider', 'ai_model', 'input_tokens',
+        'user_id', 'status', 'error', 'error_details', 'retries', 'ai_provider', 'ai_model', 'input_tokens',
         'output_tokens', 'sent_at',
     ];
 
@@ -20,6 +20,7 @@ class Message extends Model
     {
         return [
             'attachments' => 'array',
+            'error_details' => 'array',
             'sent_at' => 'datetime',
         ];
     }
@@ -52,6 +53,8 @@ class Message extends Model
             'attachments' => $this->attachments ?? [],
             'status' => $this->status,
             'error' => $this->error,
+            'error_details' => $this->error_details,
+            'retries' => (int) $this->retries,
             'ai_model' => $this->ai_model,
             'sent_at' => ($this->sent_at ?? $this->created_at)?->toIso8601String(),
         ];
